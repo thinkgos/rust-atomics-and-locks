@@ -244,7 +244,7 @@ fn main() {
         DATA.store(123, Relaxed);
         READY.store(true, Release); // 这次存储之前的所有内容 ..
     });
-    while !READY.load(Acquire) { // .. 在这次加载到 true 之后都可见.
+    while !READY.load(Acquire) { // .. 在这次加载到true之后都可见.
         thread::sleep(Duration::from_millis(100));
         println!("waiting...");
     }
@@ -270,16 +270,16 @@ static READY: AtomicBool = AtomicBool::new(false);
 
 fn main() {
     thread::spawn(|| {
-        // 安全性: 没有别的东西在访问 DATA,
-        // 因为我们还没有设置 READY 标志.
+        // 安全性: 没有别的东西在访问DATA,
+        // 因为我们还没有设置READY标志.
         unsafe { DATA = 123 };
         READY.store(true, Release); // 这次存储之前的所有内容 ..
     });
-    while !READY.load(Acquire) { // .. 在这次加载到 true 之后都可见.
+    while !READY.load(Acquire) { // .. 在这次加载到true之后都可见.
         thread::sleep(Duration::from_millis(100));
         println!("waiting...");
     }
-    // 安全性: 没有东西在修改 DATA, 因为 READY 已经设置.
+    // 安全性: 没有东西在修改DATA, 因为READY已经设置.
     println!("{}", unsafe { DATA });
 }
 ```
@@ -328,7 +328,7 @@ static LOCKED: AtomicBool = AtomicBool::new(false);
 
 fn f() {
     if LOCKED.compare_exchange(false, true, Acquire, Relaxed).is_ok() {
-        // 安全性: 我们持有独占锁, 所以没有别的东西在访问 DATA.
+        // 安全性: 我们持有独占锁, 所以没有别的东西在访问DATA.
         unsafe { DATA.push('!') };
         LOCKED.store(false, Release);
     }
@@ -389,14 +389,14 @@ fn get_data() -> &'static Data {
         if let Err(e) = PTR.compare_exchange(
             std::ptr::null_mut(), p, Release, Acquire
         ) {
-            // 安全性: p 来自上面的 Box::into_raw,
+            // 安全性: p来自上面的Box::into_raw,
             // 并且没有与任何其他线程共享.
             drop(unsafe { Box::from_raw(p) });
             p = e;
         }
     }
 
-    // 安全性: p 不为空, 并且指向一个正确初始化的值.
+    // 安全性: p不为空, 并且指向一个正确初始化的值.
     unsafe { &*p }
 }
 ```
@@ -623,9 +623,9 @@ fn main() {
 >
 > 除了普通的原子屏障之外, Rust标准库还提供了一个编译器屏障: `std::sync::atomic::compiler_fence`. 它的签名与我们上面讨论的普通`fence()`完全相同, 但它的效果仅限于编译器. 与普通的原子屏障不同, 它不会阻止处理器--比如--重排指令. 在绝大多数使用屏障的场景中, 编译器屏障都不够用.
 >
-> 一个可能的用例出现在实现Unix信号处理器(signal handler)或嵌入式系统上的中断时. 这些机制能突然中断一个线程, 在同一个处理器核心上临时执行一个不相关的函数. 因为它发生在同一个处理器核心上, 处理器影响内存排序的那些常见方式并不适用. (详见第7章.) 在这种情况下, 编译器屏障可能就够用了, 从而有可能省下一条指令, 并有望提升性能.
+> 一个可能的用例出现在实现Unix信号处理器(`signal handler`)或嵌入式系统上的中断时. 这些机制能突然中断一个线程, 在同一个处理器核心上临时执行一个不相关的函数. 因为它发生在同一个处理器核心上, 处理器影响内存排序的那些常见方式并不适用. (详见第7章.) 在这种情况下, 编译器屏障可能就够用了, 从而有可能省下一条指令, 并有望提升性能.
 >
-> 另一个用例涉及进程范围的内存屏障(process-wide memory barrier). 这种技术超出了Rust内存模型的范围, 只在某些操作系统上得到支持: 在Linux上通过`membarrier`系统调用, 在Windows上使用`FlushProcessWriteBuffers`函数. 它实际上允许一个线程把一道(顺序一致的)原子屏障强制注入所有并发运行的线程. 这让我们能把两道互相匹配的屏障, 换成一边的轻量级编译器屏障和另一边的重量级进程范围屏障. 如果轻量级屏障那一侧的代码执行得频繁得多, 这就能提升整体性能. (更多细节以及一种在Rust中跨平台使用这类屏障的方式, 见crates.io上`membarrier` crate的文档.)
+> 另一个用例涉及进程范围的内存屏障(`process-wide memory barrier`). 这种技术超出了Rust内存模型的范围, 只在某些操作系统上得到支持: 在Linux上通过`membarrier`系统调用, 在Windows上使用`FlushProcessWriteBuffers`函数. 它实际上允许一个线程把一道(顺序一致的)原子屏障强制注入所有并发运行的线程. 这让我们能把两道互相匹配的屏障, 换成一边的轻量级编译器屏障和另一边的重量级进程范围屏障. 如果轻量级屏障那一侧的代码执行得频繁得多, 这就能提升整体性能. (更多细节以及一种在Rust中跨平台使用这类屏障的方式, 见crates.io上`membarrier` crate的文档.)
 >
 > 编译器屏障也可以是探索处理器对内存排序影响的有趣工具. 在第7章的"一次实验"中, 我们将故意把普通的屏障换成编译器屏障来破坏我们的代码. 这会让我们体验到, 在使用错误的内存排序时, 处理器那些微妙但可能带来灾难性后果的影响.
 
