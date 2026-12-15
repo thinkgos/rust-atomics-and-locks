@@ -406,7 +406,6 @@ pub fn channel<T>() -> (Sender<T>, Receiver<T>) {
 }
 ```
 
- 
 `send`, `is_ready`和`receive`方法与之前实现的基本相同, 只有几处不同:
 
 - 它们现在被移动到各自所属的类型上, 这样只有(唯一的那个)发送者可以发送, 只有(唯一的那个)接收者可以接收.
@@ -438,8 +437,7 @@ impl<T> Receiver<T> {
 }
 ```
 
- 
-仍然可能panic的还有`receive`函数, 因为使用者仍然可能在`is_ready()`返回`true`之前就调用它. 它仍然使用`swap`来把`ready`标志设回`false`(而不只是`load`), 以便`Channel`的`Drop`实现知道是否有一条未读取的消息需要释放.
+`receive`函数仍然可能panic, 因为使用者仍然可能在`is_ready()`返回`true`之前就调用它. 它仍然使用`swap`来把`ready`标志设回`false`(而不只是`load`), 以便`Channel`的`Drop`实现知道是否有一条未读取的消息需要释放.
 
 那个`Drop`实现与我们之前实现的完全相同:
 
@@ -505,6 +503,7 @@ note: this function takes ownership of the receiver `self`, which moves `sender`
 不幸的是, 新的问题可能会出现, 导致更多的运行时开销. 在这个例子中, 问题在于所有权的拆分, 为此我们不得不求助于`Arc`, 并付出一次内存分配的代价.
 
 在安全, 便利, 灵活性, 简单性和性能之间做出权衡是不幸的, 但有时无法避免. Rust总体上力求让你轻松地在所有这些方面都表现出色, 但有时会让你牺牲一点某一方面来最大化另一方面.
+
 ## 通过借用避免内存分配(Borrowing to Avoid Allocation)
 
 我们刚刚设计的基于`Arc`的通道实现使用起来非常方便--代价是一些性能, 因为它必须分配内存. 如果我们想为效率做优化, 可以通过让使用者负责共享的`Channel`对象, 用一些便利换取性能. 与其在幕后负责`Channel`的分配和所有权, 我们可以强制使用者创建一个能被`Sender`和`Receiver`借用的`Channel`. 这样, 他们可以选择把这个`Channel`直接放进一个局部变量, 从而避免分配内存的开销.
@@ -565,6 +564,7 @@ impl<T> Channel<T> {
 > ```
 >
 > 虽然这个版本没有明确显示返回的对象借用了`self`, 但编译器仍然会完全按照检查那个更啰嗦的版本的方式, 检查生命周期的正确使用.
+
 其余的方法和`Drop`实现与我们的基于`Arc`的实现相同, 只是`Sender`和`Receiver`类型多了一个`'_`生命周期参数. (如果你忘了这些, 编译器会贴心地建议加上它们.) 为了完整起见, 这里是其余的代码:
 
 ```rust
@@ -622,3 +622,113 @@ fn main() {
 与基于`Arc`的版本相比, 便利性的下降相当小: 我们只需要多写一行来手动创建一个`Channel`对象. 但请注意, 通道必须在作用域之前创建, 才能向编译器证明它的存在会比发送者和接收者都更久.
 
 要亲眼看看编译器的借用检查器如何工作, 可以试着在不同位置再加上一次`channel.split()`调用. 你会看到, 在线程作用域内第二次调用它会导致错误, 而在作用域之后调用则是可以接受的. 甚至在作用域之前调用`split()`也没问题, 只要你在作用域开始之前就不再使用返回的`Sender`和`Receiver`.
+
+## 阻塞(Blocking)
+
+让我们终于来处理`Channel`最后一个主要的不便之处: 缺少阻塞式接口. 每次测试通道的新变体时, 我们都已经用过线程停放. 把这一模式集成到通道本身应该不会太难.
+
+为了能够取消停放接收者, 发送者需要知道该取消停放哪个线程. `std::thread::Thread`类型表示一个线程的句柄, 正是我们调用`unpark()`所需要的东西. 我们将把接收线程的句柄存储在`Sender`对象里, 如下所示:
+
+```rust
+use std::thread::Thread;
+
+pub struct Sender<'a, T> {
+    channel: &'a Channel<T>,
+    receiving_thread: Thread, // 新增!
+}
+```
+
+然而, 如果`Receiver`对象在线程之间被发送, 这个句柄就会指向错误的线程. `Sender`对此一无所知, 仍会指向最初持有`Receiver`的那个线程.
+
+我们可以通过让`Receiver`更受限制一些来处理这个问题, 即不再允许它在线程之间发送. 正如第1章的"线程安全: Send与Sync"中所讨论的, 我们可以使用特殊的`PhantomData`标记类型来给我们的结构体加上这个限制. `PhantomData<*const ()>`就能胜任, 因为像`*const ()`这样的裸指针没有实现`Send`:
+
+```rust
+pub struct Receiver<'a, T> {
+    channel: &'a Channel<T>,
+    _no_send: PhantomData<*const ()>, // 新增!
+}
+```
+
+接下来, 我们必须修改`Channel::split`方法来填入这些新字段, 像这样:
+
+```rust
+pub fn split<'a>(&'a mut self) -> (Sender<'a, T>, Receiver<'a, T>) {
+    *self = Self::new();
+    (
+        Sender {
+            channel: self,
+            receiving_thread: thread::current(), // 新增!
+        },
+        Receiver {
+            channel: self,
+            _no_send: PhantomData, // 新增!
+        }
+    )
+}
+```
+
+我们为`receiving_thread`字段使用当前线程的句柄, 因为我们返回的`Receiver`对象会留在当前线程上.
+
+`send`方法变化不大, 如下所示. 我们只需要在`receiving_thread`上调用`unpark()`, 以便在接收者正在等待时唤醒它:
+
+```rust
+impl<T> Sender<'_, T> {
+    pub fn send(self, message: T) {
+        unsafe { (*self.channel.message.get()).write(message) };
+        self.channel.ready.store(true, Release);
+        self.receiving_thread.unpark(); // 新增!
+    }
+}
+```
+
+`receive`函数的变化稍大一些. 新版本在还没有消息时不会panic, 而是会耐心地使用`thread::park()`等待一条消息, 然后重试, 必要时重试任意多次.
+
+```rust
+impl<T> Receiver<'_, T> {
+    pub fn receive(self) -> T {
+        while !self.channel.ready.swap(false, Acquire) {
+            thread::park();
+        }
+        unsafe { (*self.channel.message.get()).assume_init_read() }
+    }
+}
+```
+
+> 注意: 请记住, `thread::park()`可能会虚假地返回. (或者是因为我们的`send`方法之外的某个东西调用了`unpark()`.) 这意味着我们不能假定`park()`返回时`ready`标志已经被置位. 所以, 我们需要用一个循环在被取消停放之后再次检查这个标志.
+
+`Channel<T>`结构体, 它的`Sync`实现, 它的`new`函数以及它的`Drop`实现都保持不变.
+
+让我们试一试!
+
+```rust
+fn main() {
+    let mut channel = Channel::new();
+    thread::scope(|s| {
+        let (sender, receiver) = channel.split();
+        s.spawn(move || {
+            sender.send("hello world!");
+        });
+        assert_eq!(receiver.receive(), "hello world!");
+    });
+}
+```
+
+显然, 这个`Channel`比上一个用起来更方便, 至少在这个简单的测试程序里是这样. 我们为这份便利付出的代价是牺牲了一些灵活性: 只有调用`split()`的那个线程才能调用`receive()`. 如果你把`send`和`receive`两行对调, 这个程序就不再能编译了. 视使用场景而定, 这可能是完全可以接受的, 也可能是有用的, 还可能非常不方便.
+
+有很多方法可以解决这个问题, 其中许多会给我们带来一些额外的复杂性并影响性能. 总的来说, 我们可以继续探索的变体和权衡几乎是无穷无尽的.
+
+我们很容易就能花上不健康的小时数, 为每一种能想象到的使用场景乃至更多场景, 实现另外二十个一次性通道的变体, 每个都有略微不同的特性. 虽然那听起来可能很有趣, 但我们大概应该避开这个兔子洞, 在事情失控之前结束这一章.
+
+## 小结(Summary)
+
+- 通道用于在线程之间发送消息.
+- 一个简单而灵活, 但可能效率不高的通道, 只需一个`Mutex`和一个`Condvar`就相对容易实现.
+- 一次性通道(one-shot channel)是设计为只发送一条消息的通道.
+- `MaybeUninit<T>`类型可用于表示一个可能尚未初始化的`T`. 它的接口大多是不安全的, 这使得它的使用者有责任跟踪它是否已经初始化, 不复制`Copy`数据, 并在必要时释放其内容.
+- 不释放对象(也称为泄漏或遗忘)是安全的, 但如果没有正当理由这样做, 是不被赞同的.
+- panic是创建安全接口的重要工具.
+- 按值接收一个非`Copy`对象可用于防止某件事被做不止一次.
+- 独占借用以及拆分借用可以成为强制正确性的强大工具.
+- 我们可以通过确保一个对象的类型没有实现`Send`来确保它留在同一个线程上, 这可以借助`PhantomData`标记类型来实现.
+- 每一个设计和实现决策都涉及权衡, 最好针对具体的使用场景来做出.
+- 在没有使用场景的情况下进行设计可能既有趣又有教育意义, 但可能变成一项无止境的任务.
