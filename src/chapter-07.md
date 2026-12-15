@@ -764,3 +764,267 @@ fn main() {
 
 在x86-64处理器上, 加载操作永远不会显得发生在
 
+
+在它之后的某个内存操作之后. 同样, 这个架构不允许存储操作显得发生在它之前的某个内存操作之前. 你在x86-64上可能看到的唯一一种重排序, 是存储操作被延迟到之后的某个加载操作之后.
+
+> 注意: 由于x86-64架构的重排序限制, 它常被描述为强排序架构, 尽管有些人更愿意把这个术语留给那些保持所有内存操作顺序的架构.
+
+这些限制满足了acquire-load的所有需求(因为加载永远不会与之后的某个操作重排序), 也满足了release-store的所有需求(因为存储永远不会与之前的某个操作重排序). 这意味着在x86-64上, 我们"免费"得到了释放与获取语义: 释放和获取操作与放宽操作完全相同.
+
+我们可以通过观察把`Relaxed`改成`Release`, `Acquire`或`AcqRel`之后, 来自"加载与存储"一节和"x86的lock前缀"一节的几个代码片段会发生什么变化来验证这一点:
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) {
+    x.store(0, Release);
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    mov dword ptr [rdi], 0
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) -> i32 {
+    x.load(Acquire)
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    mov eax, dword ptr [rdi]
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) {
+    x.fetch_add(10, AcqRel);
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    lock add dword ptr [rdi], 10
+    ret
+```
+
+正如预期的那样, 即使我们指定了更强的内存排序, 汇编代码也是相同的.
+
+我们可以得出结论: 在x86-64上, 忽略可能的编译器优化, 获取和释放操作与放宽操作一样便宜. 或者, 也许更准确地说, 放宽操作与获取和释放操作一样昂贵.
+
+让我们看看`SeqCst`的情况:
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) {
+    x.store(0, SeqCst);
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    xor eax, eax
+    xchg dword ptr [rdi], eax
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) -> i32 {
+    x.load(SeqCst)
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    mov eax, dword ptr [rdi]
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) {
+    x.fetch_add(10, SeqCst);
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    lock add dword ptr [rdi], 10
+    ret
+```
+
+加载和`fetch_add`操作仍然产生与之前相同的汇编代码, 但存储的汇编代码完全变了. `xor`指令看起来有点不合适, 但它只是一种把`eax`寄存器设为零的常见做法, 即把它与自身做异或, 结果总是零. 一条`mov eax, 0`指令本来也可以, 但会多占一点空间.
+
+有趣的部分是`xchg`指令, 它通常用于交换(swap)操作: 一种同时也取回旧值的存储操作.
+
+像之前那样的普通`mov`指令不足以实现`SeqCst`存储, 因为它会允许把这个存储与之后的某个加载操作重排序, 从而破坏全局一致的顺序. 通过把它改成一种也执行加载的操作(即使我们并不关心它加载到的值), 我们就获得了额外的保证: 我们的指令不会与之后的内存操作重排序, 从而解决了这个问题.
+
+> 注意: `SeqCst`加载操作仍然可以是一条普通的`mov`, 正是因为`SeqCst`存储被升级成了`xchg`. `SeqCst`操作只在与其他`SeqCst`操作之间才保证全局一致的顺序. 来自`SeqCst`加载的`mov`仍然可能与更早的某个非`SeqCst`存储操作的`mov`重排序, 但这完全没问题.
+
+在x86-64上, 存储操作是唯一一种在`SeqCst`与更弱的内存排序之间存在差异的原子操作. 换句话说, x86-64上除存储之外的`SeqCst`操作与`Release`, `Acquire`, `AcqRel`甚至`Relaxed`操作一样便宜. 或者, 如果你愿意, 也可以说x86-64让除存储之外的`Relaxed`操作与`SeqCst`操作一样昂贵.
+
+### ARM64: 弱排序(ARM64: Weakly Ordered)
+
+在像ARM64这样的弱排序架构上, 所有内存操作都可能彼此重排序. 这意味着与x86-64不同, 获取和释放操作不会与放宽操作相同.
+
+
+让我们看看在ARM64上`Release`, `Acquire`和`AcqRel`会发生什么:
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) {
+    x.store(0, Release);
+}
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+    stlr wzr, [x0]
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) -> i32 {
+    x.load(Acquire)
+}
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+    ldar w0, [x0]
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) {
+    x.fetch_add(10, AcqRel);
+}
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+.L1:
+    ldaxr w8, [x0]
+    add w9, w8, #10
+    stlxr w10, w9, [x0]
+    cbnz w10, .L1
+    ret
+```
+
+与我们之前看到的`Relaxed`版本相比, 这些变化非常细微:
+
+- `str`(store register)现在变成了`stlr`(store-release register).
+- `ldr`(load register)现在变成了`ldar`(load-acquire register).
+- `ldxr`(load exclusive register)现在变成了`ldaxr`(load-acquire exclusive register).
+- `stxr`(store exclusive register)现在变成了`stlxr`(store-release exclusive register).
+
+如这里所示, ARM64为其加载和存储指令提供了用于获取和释放排序的特殊版本. 与`ldr`或`ldxr`指令不同, `ldar`或`ldxar`指令永远不会与任何之后的内存操作重排序. 同样, 与`str`或`stxr`指令不同, `stlr`或`stxlr`指令永远不会与任何之前的内存操作重排序.
+
+> 注意: 只使用`Release`或`Acquire`排序(而不是`AcqRel`)的取回并修改操作, 分别只使用`stlxr`和`ldxar`指令中的一个, 并与一条普通的`ldxr`或`stxr`指令配对.
+
+除了释放和获取语义所要求的限制之外, 这些特殊的获取和释放指令中的任何一条都不会与这些特殊指令中的任何其他一条重排序, 这使得它们也适用于`SeqCst`.
+
+如下所示, 升级到`SeqCst`得到的汇编代码与之前完全相同:
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) {
+    x.store(0, SeqCst);
+}
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+    stlr wzr, [x0]
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) -> i32 {
+    x.load(SeqCst)
+}
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+    ldar w0, [x0]
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a(x: &AtomicI32) {
+    x.fetch_add(10, SeqCst);
+}
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+.L1:
+    ldaxr w8, [x0]
+    add w9, w8, #10
+    stlxr w10, w9, [x0]
+    cbnz w10, .L1
+    ret
+```
+
+这意味着在ARM64上, 顺序一致的操作与获取和释放操作一样便宜. 或者更确切地说, ARM64的`Acquire`, `Release`和`AcqRel`操作与`SeqCst`一样昂贵. 然而, 与x86-64不同, 放宽操作相对便宜, 因为它们不会带来超出必要的更强的排序保证.
+
+> ARMv8.1的原子释放与获取指令(ARMv8.1 Atomic Release and Acquire Instructions)
+>
+> 正如"ARMv8.1原子指令"一节所讨论的, ARM64的ARMv8.1版本包含了用于原子操作的CISC风格指令, 例如`ldadd`(load and add), 作为`ldxr`/`stxr`循环的替代方案.
+>
+> 就像加载和存储操作有带获取和释放语义的特殊版本一样, 这些指令也有用于更强内存排序的变体. 由于这些指令同时涉及加载和存储, 它们各自都有三个额外的变体: 一个用于释放(`-l`), 一个用于获取(`-a`), 以及一个用于结合的释放和获取(`-al`)语义.
+>
+> 例如, 对于`ldadd`, 还有`ldaddl`, `ldadda`和`ldaddal`. 同样, `cas`指令也带有`casl`, `casa`和`casal`变体.
+>
+> 就像加载和存储指令一样, 结合的释放和获取(`-al`)变体对于`SeqCst`操作也足够.
+
+### 一次实验(An Experiment)
+
+强排序架构的流行带来的一个不幸后果是, 某些类别的内存排序错误很容易一直不被发现. 在需要`Acquire`或`Release`的地方使用`Relaxed`是错误的, 但可能在偶然的情况下
+
