@@ -167,7 +167,7 @@ fn test() {
     t.join().unwrap();
 
     // 现在已经释放了一个 Arc, 即 x.
-    // 我们仍然持有 y, 所以这个对象还不应该被释放.
+    // 我们仍然持有y, 所以这个对象还不应该被释放.
     assert_eq!(NUM_DROPS.load(Relaxed), 0);
 
     // 释放剩下的那个 `Arc`.
@@ -651,8 +651,8 @@ impl<T> Drop for Arc<T> {
             unsafe {
                 ManuallyDrop::drop(&mut *self.data().data.get());
             }
-            // 现在没有 `Arc<T>` 剩下了,
-            // 释放那个代表所有 `Arc<T>` 的隐式弱指针.
+            // 现在没有`Arc<T>`剩下了,
+            // 释放那个代表所有`Arc<T>`的隐式弱指针.
             drop(Weak { ptr: self.ptr });
         }
     }
@@ -700,7 +700,7 @@ impl<T> Weak<T> {
 
 ```rust
 pub fn get_mut(arc: &mut Self) -> Option<&mut T> {
-    // Acquire 与 Weak::drop 的 Release 递减相匹配, 以确保任何
+    // Acquire与Weak::drop的Release递减相匹配, 以确保任何
     // 升级得到的指针在接下来的 data_ref_count.load 中可见.
     if arc.data().alloc_ref_count.compare_exchange(
         1, usize::MAX, Acquire, Relaxed
@@ -708,14 +708,14 @@ pub fn get_mut(arc: &mut Self) -> Option<&mut T> {
         return None;
     }
     let is_unique = arc.data().data_ref_count.load(Relaxed) == 1;
-    // Release 与 `downgrade` 中的 Acquire 递增相匹配, 以确保在
+    // Release与`downgrade`中的Acquire递增相匹配, 以确保在
     // `downgrade` 之后对 data_ref_count 的任何修改都不会
     // 改变上面的 is_unique 结果.
     arc.data().alloc_ref_count.store(1, Release);
     if !is_unique {
         return None;
     }
-    // Acquire 与 Arc::drop 的 Release 递减相匹配, 以确保没有
+    // Acquire与Arc::drop的Release递减相匹配, 以确保没有
     // 别的东西正在访问数据.
     fence(Acquire);
     unsafe { Some(&mut *arc.data().data.get()) }
@@ -742,7 +742,7 @@ pub fn downgrade(arc: &Self) -> Weak<T> {
             continue;
         }
         assert!(n < usize::MAX - 1);
-        // Acquire 与 get_mut 的 release-store 同步.
+        // Acquire与get_mut的release-store同步.
         if let Err(e) =
             arc.data()
                 .alloc_ref_count
