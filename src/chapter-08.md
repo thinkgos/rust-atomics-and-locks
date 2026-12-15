@@ -318,3 +318,108 @@ if some_condition(old) {
 >
 > 这个新系统调用还为未来的扩展留出了空间. 例如, 可以指定要等待的原子变量的大小. 虽然最初的实现只支持32位原子变量, 就像原来的`futex`系统调用一样, 但将来可能会扩展以包含8位, 16位和64位原子变量.
 
+
+### 优先级继承Futex操作(Priority Inheritance Futex Operations)
+
+优先级反转(priority inversion)是一个问题, 它发生在高优先级线程被阻塞在一个由低优先级线程持有的锁上时. 高优先级线程的优先级实际上被"反转"了, 因为它现在必须等待低优先级线程释放锁才能继续推进.
+
+这个问题的一个解决方案是优先级继承(priority inheritance), 即阻塞的线程继承正在等待它的最高优先级线程的优先级, 在低优先级线程持有锁期间临时提高它的优先级.
+
+除了我们之前讨论的七个futex操作之外, 还有六个专门为实现优先级继承锁而设计的优先级继承futex操作.
+
+我们之前讨论的一般futex操作对原子变量的确切内容没有任何要求. 我们可以自己选择这32位代表什么. 然而, 对于优先级继承互斥锁, 内核需要能够理解该互斥锁是否已加锁, 如果已加锁, 是哪个线程锁定了它.
+
+为了避免在每次状态变化时都必须发起系统调用, 优先级继承futex操作规定了32位原子变量的确切内容, 以便内核能够理解它: 最高位表示是否有任何线程在等待锁定该互斥锁, 最低的30位包含持有锁的线程的线程ID(Linux的tid, 不是Rust的`ThreadId`), 未加锁时为零.
+
+作为一个额外的特性, 如果持有锁的线程在没有解锁的情况下终止, 内核会设置第二高位, 但仅在有等待者时才会这样做. 这使互斥锁可以具有健壮性(robust): 这个词用于描述一种能够优雅处理其"拥有"线程意外终止这种情况的互斥锁.
+
+优先级继承futex操作与标准互斥锁操作一一对应: 加锁用`FUTEX_LOCK_PI`, 解锁用`FUTEX_UNLOCK_PI`, 不阻塞地加锁用`FUTEX_TRYLOCK_PI`. 此外, `FUTEX_CMP_REQUEUE_PI`和`FUTEX_WAIT_REQUEUE_PI`操作可用于实现与优先级继承互斥锁配对的条件变量.
+
+我们不会详细讨论这些操作. 细节参见`futex(2)`的Linux手册页, 或者crates.io上的`linux-futex` crate.
+
+## macOS
+
+macOS自带的内核支持各种有用的低层并发相关系统调用. 然而, 就像大多数操作系统一样, 内核接口不被认为是稳定的, 我们不应该直接使用它.
+
+软件与macOS内核交互的唯一方式应该是通过随系统一起提供的库. 这些库包括它为C(libc), C++(libc++), Objective-C和Swift提供的标准库实现.
+
+作为一个符合POSIX的Unix系统, macOS的C库包含完整的pthread实现. 其他语言中的标准锁往往在底层使用pthread的原语.
+
+与其他操作系统上的等价物相比, pthread的锁在macOS上往往相对较慢. 原因之一是macOS上的锁默认表现为公平锁(fair lock). 这意味着当多个线程尝试锁定同一个互斥锁时, 它们会按到达顺序得到服务, 就像一个完美的队列. 虽然公平性可以是一个令人满意的性质, 但它会显著降低性能, 尤其是在高竞争的情况下.
+
+### os_unfair_lock
+
+除了pthread原语之外, macOS 10.12还引入了一个新的轻量级平台特定的互斥锁, 它是不公平的: `os_unfair_lock`. 它的大小只有32位, 用`OS_UNFAIR_LOCK_INIT`常量静态初始化, 并且不需要销毁. 它可以通过`os_unfair_lock_lock()`(阻塞)或`os_unfair_lock_trylock()`(非阻塞)来加锁, 并通过`os_unfair_lock_unlock()`来解锁.
+
+不幸的是, 它既没有配套的条件变量, 也没有读写锁变体.
+
+## Windows
+
+Windows操作系统随附一组库, 它们共同构成Windows API, 通常被称为"Win32 API"(即使在64位系统上也是如此). 它构成了"原生API"(Native API)之上的一层: 后者是与内核之间基本未文档化的接口, 我们不应该直接使用它.
+
+Windows API通过微软官方的`windows`和`windows-sys` crate提供给Rust程序, 它们都可以在crates.io上获得.
+
+### 重量级内核对象(Heavyweight Kernel Objects)
+
+Windows上许多较旧的同步原语完全由内核管理, 这使它们相当重量级, 并赋予它们与其他内核管理的对象(例如文件)类似的性质. 它们可以被多个进程使用, 可以被命名并按其名称定位, 而且支持像文件那样细粒度的权限. 例如, 可以允许某个进程等待某个对象, 但不允许它通过该对象发送信号来唤醒其他进程.
+
+这些重量级的内核管理同步对象包括`Mutex`(可以加锁和解锁), `Event`(可以被通知并等待), 以及`WaitableTimer`(可以在选定的时间之后或周期性地自动被通知). 创建这样的对象会得到一个`HANDLE`, 就像打开一个文件一样, 它可以很容易地被传递, 并与常规的`HANDLE`函数一起使用; 其中最值得注意的是那一族wait函数. 这些函数让我们可以等待一个或多个各种类型的对象, 包括重量级同步原语, 进程, 线程以及各种形式的I/O.
+
+### 轻量级对象(Lighter-Weight Objects)
+
+Windows API中包含的一个更轻量级的同步原语是"临界区"(critical section).
+
+临界区这个术语指的是程序中的一部分, 一段"区段"代码, 不能被一个以上的线程并发进入. 用于保护临界区的机制通常被称为互斥锁. 然而在这个例子中, 微软把"临界区"这个名字用在了机制本身上, 很可能是因为"互斥锁"这个名字已经被上面讨论的重量级`Mutex`对象占用了.
+
+Windows的`CRITICAL_SECTION`实际上是一个递归互斥锁, 只是它使用"进入"(enter)和"离开"(leave)这两个术语, 而不是"加锁"和"解锁". 作为一个递归互斥锁, 它被设计为只防范其他线程. 它允许同一个线程多次锁定(或"进入")它, 并要求该线程也解锁(离开)同样次数.
+
+这是在Rust中封装这个类型时要记住的一点. 成功地锁定(进入)一个`CRITICAL_SECTION`不应该产生一个指向它所保护数据的独占引用(`&mut T`). 否则, 一个线程就可以利用这一点创建两个指向同一数据的独占引用, 这会立即导致未定义行为.
+
+`CRITICAL_SECTION`使用`InitializeCriticalSection()`函数初始化, 用`DeleteCriticalSection()`销毁, 并且不能被移动. 它通过`EnterCriticalSection()`或`TryEnterCriticalSection()`来加锁, 并通过`LeaveCriticalSection()`来解锁.
+
+直到Rust 1.51为止, `std::sync::Mutex`在Windows XP上都是基于一个(通过`Box`分配的)`CRITICAL_SECTION`对象实现的. (Rust 1.51放弃了对Windows XP的支持.)
+
+### 瘦读写锁(Slim reader-writer locks)
+
+从Windows Vista(以及Windows Server 2008)开始, Windows API包含了一个好得多的, 非常轻量级的加锁原语: 瘦读写锁(slim reader-writer lock), 简称SRW锁.
+
+`SRWLOCK`类型的大小只有一个指针, 可以用`SRWLOCK_INIT`静态初始化, 并且不需要销毁. 在不被使用(借用)时, 我们甚至被允许移动它, 这使它成为被封装进Rust类型的绝佳候选.
+
+它通过`AcquireSRWLockExclusive()`, `TryAcquireSRWLockExclusive()`和`ReleaseSRWLockExclusive()`提供独占(写者)加锁和解锁, 并通过`AcquireSRWLockShared()`, `TryAcquireSRWLockShared()`和`ReleaseSRWLockShared()`提供共享(读者)加锁和解锁. 它常常被当作普通的互斥锁使用, 只要忽略那些共享(读者)加锁函数即可.
+
+SRW锁既不优先考虑写者也不优先考虑读者. 虽然不做保证, 但它会尽量在不降低性能的前提下按顺序服务所有加锁请求. 绝对不要在一个已经持有一个共享(读者)锁的线程上尝试获取第二个共享(读者)锁. 如果该操作被排在另一个线程的独占(写者)加锁操作之后, 而后者又因为第一个线程已经持有的第一个共享(读者)锁而被阻塞, 这样做可能会导致永久死锁.
+
+SRW锁是与条件变量一起被引入Windows API的. 与SRW锁类似, `CONDITION_VARIABLE`的大小只有一个指针, 可以用`CONDITION_VARIABLE_INIT`静态初始化, 并且不需要销毁. 只要它没有被使用(借用), 我们也同样被允许移动它.
+
+这个条件变量不仅可以通过`SleepConditionVariableSRW`与SRW锁一起使用, 还可以通过`SleepConditionVariableCS`与临界区一起使用.
+
+唤醒正在等待的线程要么通过`WakeConditionVariable`唤醒单个线程, 要么通过`WakeAllConditionVariable`唤醒所有正在等待的线程.
+
+最初, 标准库中使用的Windows SRW锁和条件变量被包装在一个`Box`中, 以避免移动这些对象. 直到我们在2020年提出请求, 微软才把可移动性的保证写进文档. 从那时起, 也就是从Rust 1.49开始, `std::sync::Mutex`, `std::sync::RwLock`和`std::sync::Condvar`在Windows Vista及更高版本上直接包装一个`SRWLOCK`或`CONDITION_VARIABLE`, 不进行任何内存分配.
+
+### 基于地址的等待(Address-Based Waiting)
+
+Windows 8(以及Windows Server 2012)引入了一种新的, 更灵活的同步功能, 它与我们本章前面讨论的Linux `FUTEX_WAIT`和`FUTEX_WAKE`操作非常相似.
+
+`WaitOnAddress`函数可以作用于8位, 16位, 32位或64位的原子变量. 它接受四个参数: 原子变量的地址, 一个保存期望值的变量的地址, 原子变量的大小(以字节为单位), 以及放弃之前最多等待的毫秒数(或者用`u32::MAX`表示无限超时).
+
+就像`FUTEX_WAIT`操作一样, 它会把原子变量的值与期望值进行比较, 如果匹配就进入睡眠, 等待一个对应的唤醒操作. 检查和睡眠这两个动作相对于唤醒操作是原子地发生的, 这意味着不会有任何唤醒信号在两者之间丢失.
+
+唤醒一个正在`WaitOnAddress`上等待的线程, 要么通过`WakeByAddressSingle`唤醒单个线程, 要么通过`WakeByAddressAll`唤醒所有正在等待的线程. 这两个函数只接受一个参数: 原子变量的地址, 也就是同样传给`WaitOnAddress`的那个地址.
+
+Windows API中的一些(但不是全部)同步原语就是用这些函数实现的. 更重要的是, 它们是构建我们自己的原语的绝佳积木, 我们将在第9章中这样做.
+
+## 小结(Summary)
+
+- 系统调用是一次对操作系统内核的调用, 与常规的函数调用相比相对较慢.
+- 通常, 程序不直接发起系统调用, 而是通过操作系统的库(例如libc)来与内核交互. 在许多操作系统上, 这是与内核交互的唯一受支持方式.
+- libc crate让Rust代码可以访问libc.
+- 在POSIX系统上, 为了符合POSIX标准, libc包含的内容比C标准所要求的多.
+- POSIX标准包含pthreads, 这是一个带有诸如`pthread_mutex_t`这类并发原语的库.
+- pthread类型是为C而不是为Rust设计的. 例如, 它们不可移动, 这可能是个问题.
+- Linux有一个`futex`系统调用, 在一个`AtomicU32`上支持若干等待和唤醒操作. wait操作会验证原子变量的期望值, 这被用来避免错过通知.
+- 除了pthread之外, macOS还提供`os_unfair_lock`作为一种轻量级的加锁原语.
+- Windows的重量级并发原语总是需要与内核交互, 但可以在进程之间传递, 并与标准的Windows等待函数一起使用.
+- Windows的轻量级并发原语包括一个"瘦"读写锁(SRW锁)和一个条件变量. 它们很容易在Rust中封装, 因为它们是可以移动的.
+- Windows也提供类似futex的基本功能, 通过`WaitOnAddress`和`WakeByAddress`.
+
