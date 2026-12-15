@@ -122,16 +122,15 @@ fn main() {
 
 这些问题不仅仅适用于`pthread_mutex_t`, 也适用于我们讨论过的其他类型. 总的来说, pthread同步原语的设计对C来说没问题, 只是不太适合Rust.
 
-
 ## Linux
 
 在Linux系统上, pthread同步原语全都是用futex系统调用实现的. 它的名字来自"fast user-space mutex"(快速用户空间互斥锁), 因为当初添加这个系统调用的动机就是让库(例如pthread实现)能够包含一个快速而高效的互斥锁实现. 不过它比这要灵活得多, 可以用来构建许多不同的同步工具.
 
-futex系统调用于2003年被添加到Linux内核中, 此后经历了多次改进和扩展. 一些其他操作系统后来也添加了类似的功能, 其中最值得注意的是Windows 8在2012年添加的`WaitOnAddress`(我们稍后会在本章的"Windows"一节中讨论). 2020年, C++语言甚至在其标准库中添加了对类似futex的基本操作的支持, 新增了`atomic_wait`和`atomic_notify`函数.
+futex系统调用是在2003年被添加到Linux内核中的, 此后经历了多次改进和扩展. 一些其他操作系统后来也添加了类似的功能, 其中最值得注意的是Windows 8在2012年添加的`WaitOnAddress`(我们稍后会在本章的"Windows"一节中讨论). 2020年, C++语言甚至在其标准库中添加了对类似futex的基本操作的支持, 新增了`atomic_wait`和`atomic_notify`函数.
 
 ### Futex
 
-在Linux上, `SYS_futex`是一个实现了多种系统调用的操作, 这些操作都作用于一个32位原子整数. 其中主要的两个操作是`FUTEX_WAIT`和`FUTEX_WAKE`. wait操作让一个线程睡眠, 而对同一个原子变量执行wake操作会再次唤醒该线程.
+在Linux上, `SYS_futex`是一个系统调用, 它实现了多种都作用于一个32位原子整数的操作. 其中主要的两个操作是`FUTEX_WAIT`和`FUTEX_WAKE`. wait操作让一个线程睡眠, 而对同一个原子变量执行wake操作会再次唤醒该线程.
 
 这些操作不会在原子整数中存储任何东西. 相反, 内核会记住哪些线程正在哪个内存地址上等待, 以便wake操作能唤醒正确的线程.
 
@@ -150,12 +149,12 @@ futex系统调用于2003年被添加到Linux内核中, 此后经历了多次改�
 compile_error!("Linux only. Sorry!");
 
 pub fn wait(a: &AtomicU32, expected: u32) {
-    // 关于系统调用的签名, 请参阅 futex (2) 手册页.
+    // 关于系统调用的签名, 请参阅futex(2)手册页.
     unsafe {
         libc::syscall(
-            libc::SYS_futex, // futex 系统调用.
+            libc::SYS_futex, // futex系统调用.
             a as *const AtomicU32, // 要操作的原子变量.
-            libc::FUTEX_WAIT, // futex 操作.
+            libc::FUTEX_WAIT, // futex操作.
             expected, // 期望的值.
             std::ptr::null::<libc::timespec>(), // 没有超时.
         );
@@ -163,12 +162,12 @@ pub fn wait(a: &AtomicU32, expected: u32) {
 }
 
 pub fn wake_one(a: &AtomicU32) {
-    // 关于系统调用的签名, 请参阅 futex (2) 手册页.
+    // 关于系统调用的签名, 请参阅futex(2)手册页.
     unsafe {
         libc::syscall(
-            libc::SYS_futex, // futex 系统调用.
+            libc::SYS_futex, // futex系统调用.
             a as *const AtomicU32, // 要操作的原子变量.
-            libc::FUTEX_WAKE, // futex 操作.
+            libc::FUTEX_WAKE, // futex操作.
             1, // 要唤醒的线程数.
         );
     }
@@ -209,10 +208,9 @@ futex的wait操作用于让线程进入睡眠. 非常重要的一点是, 该操�
 
 这里有一个重要的观察: 如果在进入`while`循环之前`a`就已经被设为1, 那么`wait`调用就完全被避免了. 类似地, 如果主线程还把它是否已经开始等待信号这一点也存储到原子变量中(通过把它设为零或一之外的值), 那么发信号的线程就可以在主线程还没有开始等待时跳过futex唤醒操作. 这正是基于futex的同步原语如此之快的原因: 由于状态由我们自己管理, 除非真的需要阻塞, 我们不需要依赖内核.
 
-从Rust 1.48起, 标准库在Linux上的线程停放函数就是这样实现的. 它们为每个线程使用一个原子变量, 该变量有三种可能的状态: 零表示空闲和初始状态, 一表示"已解除停放但尚未停放", 负一表示"已停放但尚未解除停放".
+> 注意: 从Rust 1.48起, 标准库在Linux上的线程停放函数就是这样实现的. 它们为每个线程使用一个原子变量, 该变量有三种可能的状态: 零表示空闲和初始状态, 一表示"已解除停放但尚未停放", 负一表示"已停放但尚未解除停放".
 
 在第9章中, 我们将使用这些操作来实现互斥锁, 条件变量和读写锁.
-
 
 ### Futex操作(Futex Operations)
 
@@ -318,7 +316,6 @@ if some_condition(old) {
 >
 > 这个新系统调用还为未来的扩展留出了空间. 例如, 可以指定要等待的原子变量的大小. 虽然最初的实现只支持32位原子变量, 就像原来的`futex`系统调用一样, 但将来可能会扩展以包含8位, 16位和64位原子变量.
 
-
 ### 优先级继承Futex操作(Priority Inheritance Futex Operations)
 
 优先级反转(priority inversion)是一个问题, 它发生在高优先级线程被阻塞在一个由低优先级线程持有的锁上时. 高优先级线程的优先级实际上被"反转"了, 因为它现在必须等待低优先级线程释放锁才能继续推进.
@@ -377,7 +374,7 @@ Windows的`CRITICAL_SECTION`实际上是一个递归互斥锁, 只是它使用"�
 
 `CRITICAL_SECTION`使用`InitializeCriticalSection()`函数初始化, 用`DeleteCriticalSection()`销毁, 并且不能被移动. 它通过`EnterCriticalSection()`或`TryEnterCriticalSection()`来加锁, 并通过`LeaveCriticalSection()`来解锁.
 
-直到Rust 1.51为止, `std::sync::Mutex`在Windows XP上都是基于一个(通过`Box`分配的)`CRITICAL_SECTION`对象实现的. (Rust 1.51放弃了对Windows XP的支持.)
+> 注意: 直到Rust 1.51为止, `std::sync::Mutex`在Windows XP上都是基于一个(通过`Box`分配的)`CRITICAL_SECTION`对象实现的. (Rust 1.51放弃了对Windows XP的支持.)
 
 ### 瘦读写锁(Slim reader-writer locks)
 
@@ -395,7 +392,7 @@ SRW锁是与条件变量一起被引入Windows API的. 与SRW锁类似, `CONDITI
 
 唤醒正在等待的线程要么通过`WakeConditionVariable`唤醒单个线程, 要么通过`WakeAllConditionVariable`唤醒所有正在等待的线程.
 
-最初, 标准库中使用的Windows SRW锁和条件变量被包装在一个`Box`中, 以避免移动这些对象. 直到我们在2020年提出请求, 微软才把可移动性的保证写进文档. 从那时起, 也就是从Rust 1.49开始, `std::sync::Mutex`, `std::sync::RwLock`和`std::sync::Condvar`在Windows Vista及更高版本上直接包装一个`SRWLOCK`或`CONDITION_VARIABLE`, 不进行任何内存分配.
+> 注意: 最初, 标准库中使用的Windows SRW锁和条件变量被包装在一个`Box`中, 以避免移动这些对象. 直到我们在2020年提出请求, 微软才把可移动性的保证写进文档. 从那时起, 也就是从Rust 1.49开始, `std::sync::Mutex`, `std::sync::RwLock`和`std::sync::Condvar`在Windows Vista及更高版本上直接包装一个`SRWLOCK`或`CONDITION_VARIABLE`, 不进行任何内存分配.
 
 ### 基于地址的等待(Address-Based Waiting)
 
