@@ -20,6 +20,7 @@ rust-atomics-and-locks/
 
 - 原书 PDF: `.cache/book/Rust+Atomics+and+Locks.pdf`.
 - 原书全文纯文本: `.tmp/Rust+Atomics+and+Locks.txt` (另附 `-layout` 排版版), 翻译时用于检索原文措辞; 重新生成: `pdftotext .cache/book/Rust+Atomics+and+Locks.pdf .tmp/Rust+Atomics+and+Locks.txt`.
+- 按章节拆分的原文: `.tmp/foreword.txt`, `.tmp/preface.txt`, `.tmp/chapter-NN.txt`, 与 `src/` 下同名章节一一对应; 书页与 PDF 页的换算为 书页 + 20 = PDF 页.
 - CI 在 push 到 `main` 时执行 `mdbook build` 并发布到 `gh-pages` 分支.
 
 ### 章节对照
