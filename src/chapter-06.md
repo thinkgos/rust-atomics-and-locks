@@ -55,7 +55,7 @@ impl<T> Arc<T> {
 }
 ```
 
-我们知道只要`Arc`对象存在, 这个指针就总是指向一个有效的`ArcData<T>`. 然而, 这并不是编译器知道或替我们检查的事情, 所以通过指针访问`ArcData`需要使用`unsafe`代码. 我们会添加一个私有辅助函数, 用于从`Arc`得到`ArcData`, 因为这件事我们需要做很多次:
+我们知道只要`Arc`对象存在, 这个指针就总是指向一个有效的`ArcData<T>`. 然而, 这并不是编译器知道或替我们检查的事, 所以通过指针访问`ArcData`需要使用`unsafe`代码. 我们会添加一个私有辅助函数, 用于从`Arc`得到`ArcData`, 因为这件事我们需要做很多次:
 
 ```rust
 fn data(&self) -> &ArcData<T> {
@@ -91,11 +91,11 @@ impl<T> Clone for Arc<T> {
 }
 ```
 
-我们可以使用`Relaxed`内存排序来增加引用计数器, 因为没有任何其他变量上的操作需要严格地发生在这个原子操作之前或之后. 在这个操作之前我们已经(通过原来的`Arc`)访问过其中包含的`T`, 而之后这一状况保持不变(只不过现在是通过至少两个`Arc`对象).
+我们可以使用`Relaxed`内存排序来增加引用计数器, 因为没有任何针对其他变量的操作需要严格地发生在这个原子操作之前或之后. 在这个操作之前, 我们就已经(通过原来的`Arc`)访问过其中包含的`T`, 而这一点在操作之后依然成立(只不过现在是通过至少两个`Arc`对象).
 
 `Arc`需要被克隆很多次, 计数器才有可能溢出, 但在循环中运行`std::mem::forget(arc.clone())`就能让它发生. 我们可以使用第2章的"示例: ID分配"和"示例: 无溢出的ID分配"中讨论的任何一种技术来处理这个问题.
 
-为了让正常(不溢出)的情况尽可能高效, 我们会保留原来的`fetch_add`, 并在计数器接近溢出到令人不安的程度时直接中止整个进程:
+为了让正常(不溢出)的情况尽可能高效, 我们会保留原来的`fetch_add`, 并在计数器离溢出近得令人不安时直接中止整个进程:
 
 ```rust
 if self.data().ref_count.fetch_add(1, Relaxed) > usize::MAX / 2 {
@@ -103,7 +103,7 @@ if self.data().ref_count.fetch_add(1, Relaxed) > usize::MAX / 2 {
 }
 ```
 
-> 注意: 中止进程不是瞬间完成的, 这期间会留下一段时间, 另一个线程也可以调用`Arc::clone`, 进一步增加引用计数器. 因此, 只检查`usize::MAX - 1`是不够的. 然而, 用`usize::MAX / 2`作为上限是可行的: 假设每个线程至少占用几个字节的内存, 那么同时存在`usize::MAX / 2`个线程是不可能的.
+> 注意: 中止进程并不是瞬间完成的, 这中间会留出一段时间, 在此期间另一个线程也可能调用`Arc::clone`, 进一步增加引用计数器. 因此, 只检查`usize::MAX - 1`是不够的. 然而, 用`usize::MAX / 2`作为上限是可行的: 假设每个线程至少占用几个字节的内存, 那么同时存在`usize::MAX / 2`个线程是不可能的.
 
 正如克隆时增加计数器一样, 释放`Arc`时我们需要减少它. 看到计数器从1变成0的那个线程知道它释放了最后一个`Arc<T>`, 并负责释放和回收`ArcData<T>`的分配. 我们会用`Box::from_raw`重新获得对这份分配的独占所有权, 然后立刻用`drop()`释放它:
 
@@ -120,7 +120,7 @@ impl<T> Drop for Arc<T> {
 }
 ```
 
-对于这个操作, 我们不能使用`Relaxed`, 也就是放宽排序(relaxed ordering), 因为我们需要确保在释放数据时没有别的东西还在访问它. 换句话说, 之前每一个`Arc`克隆的释放都必须发生在最后一次释放之前. 因此, 最后的`fetch_sub`必须与之前每一次`fetch_sub`操作建立先行发生(happens-before)关系, 我们可以用释放和获取排序(release and acquire ordering)做到这一点: 把计数器从例如2减到1实际上"释放"了数据, 而把它从1减到0则"获取"了数据的所有权.
+对于这个操作, 我们不能使用`Relaxed`, 也就是放宽排序(relaxed ordering), 因为我们需要确保在释放数据时没有别的东西还在访问它. 换句话说, 之前每一个`Arc`克隆的释放都必须发生在最后一次释放之前. 因此, 最后的`fetch_sub`必须与之前每一次`fetch_sub`操作建立先行发生(happens-before)关系, 我们可以用释放与获取排序(release and acquire ordering)做到这一点: 把计数器从例如2减到1实际上是在"释放"数据, 而把它从1减到0则是在"获取"数据的所有权.
 
 我们可以使用`AcqRel`内存排序来覆盖这两种情况, 但只有最后一次减到0的递减需要`Acquire`, 其他递减只需要`Release`. 为了效率, 我们会对`fetch_sub`操作只使用`Release`, 并且只在必要时使用一个单独的`Acquire`内存屏障(memory fence):
 
@@ -150,30 +150,30 @@ fn test() {
         }
     }
 
-    // 创建两个 Arc, 共享一个包含字符串和 DetectDrop 的对象,
+    // 创建两个`Arc`, 共享一个包含字符串和`DetectDrop`的对象,
     // 用于检测它何时被释放.
     let x = Arc::new(("hello", DetectDrop));
     let y = x.clone();
 
-    // 把 x 发送到另一个线程, 并在那里使用它.
+    // 把`x`发送到另一个线程, 并在那里使用它.
     let t = std::thread::spawn(move || {
         assert_eq!(x.0, "hello");
     });
 
-    // 与此同时, y 在这里应该仍然可用.
+    // 与此同时, `y`在这里应该仍然可用.
     assert_eq!(y.0, "hello");
 
     // 等待线程结束.
     t.join().unwrap();
 
-    // 现在已经释放了一个 Arc, 即 x.
-    // 我们仍然持有y, 所以这个对象还不应该被释放.
+    // 现在已经释放了一个`Arc`, 即`x`.
+    // 我们仍然持有`y`, 所以这个对象还不应该被释放.
     assert_eq!(NUM_DROPS.load(Relaxed), 0);
 
-    // 释放剩下的那个 `Arc`.
+    // 释放剩下的那个`Arc`.
     drop(y);
 
-    // 现在 `y` 也被释放了,
+    // 现在`y`也被释放了,
     // 这个对象应该已经被释放.
     assert_eq!(NUM_DROPS.load(Relaxed), 1);
 }
@@ -183,14 +183,13 @@ fn test() {
 
 > Miri
 >
-> 使用Miri来运行测试也可能非常有用. Miri是一个实验性的但非常有用且强大的工具, 用于检查`unsafe`代码中的各种形式的未定义行为.
+> 使用Miri来运行测试也可能非常有用. Miri是一个实验性的工具, 但非常有用且强大, 用于检查`unsafe`代码中的各种形式的未定义行为.
 >
 > Miri是Rust编译器中级中间表示(mid-level intermediate representation)的解释器. 这意味着它运行你的代码的方式不是把它编译成原生处理器指令, 而是在类型和生命周期等信息仍然可用的阶段解释它. 因此, Miri运行程序的速度明显慢于正常编译运行, 但它能够检测出许多会导致未定义行为的错误.
 >
 > 它包含对检测数据竞争的实验性支持, 这使它能够检测内存排序问题.
 >
 > 有关更多细节和使用Miri的指南, 请参阅它的GitHub页面.
-
 
 ### 修改(Mutation)
 
@@ -208,7 +207,7 @@ fn test() {
 pub fn get_mut(arc: &mut Self) -> Option<&mut T> {
     if arc.data().ref_count.load(Relaxed) == 1 {
         fence(Acquire);
-        // 安全性: 没有别的东西能访问数据, 因为只有一个 Arc,
+        // 安全性: 没有别的东西能访问数据, 因为只有一个`Arc`,
         // 而我们对它拥有独占访问权.
         unsafe { Some(&mut arc.ptr.as_mut().data) }
     } else {
@@ -221,13 +220,13 @@ pub fn get_mut(arc: &mut Self) -> Option<&mut T> {
 
 返回的可变引用会隐式地从参数借用生命周期, 这意味着只要返回的`&mut T`还在, 就没有任何东西能使用原来的`Arc`, 从而允许安全的修改.
 
-当`&mut T`的生命周期结束时, `Arc`又可以再次被使用, 并与其他线程共享. 你可能会想, 对于之后访问数据的线程, 我们是否需要担心内存排序. 然而, 那是用来把`Arc`(或它的一个新克隆)共享给另一个线程的机制的责任. (例如, 一个互斥锁, 一个通道, 或者创建一个新线程.)
+当`&mut T`的生命周期结束时, `Arc`又可以再次被使用, 并与其他线程共享. 你可能会想, 对于之后访问数据的线程, 我们是否需要担心内存排序. 然而, 这件事该由用来把`Arc`(或它的一个新克隆)共享给另一个线程的机制负责. (例如, 一个互斥锁, 一个通道, 或者创建一个新线程.)
 
 ## 弱指针(Weak Pointers)
 
-在表示内存中由多个对象组成的结构时, 引用计数会非常有用. 例如, 树结构中的每个节点都可以包含指向其每个子节点的一个`Arc`. 这样, 当一个节点被释放时, 它那些不再被使用的子节点也会(递归地)全部被释放.
+在表示内存中由多个对象构成的结构时, 引用计数会非常有用. 例如, 树结构中的每个节点都可以包含指向其每个子节点的一个`Arc`. 这样, 当一个节点被释放时, 它那些不再被使用的子节点也会(递归地)全部被释放.
 
-然而, 对于环状结构, 这种做法就失效了. 如果一个子节点也包含指向其父节点的一个`Arc`, 那么两者都不会被释放, 因为总会有至少一个`Arc`仍然指向它.
+然而, 对于环状结构, 这种做法就失效了. 如果一个子节点也包含指向其父节点的一个`Arc`, 那么两者都不会被释放, 因为对其中任何一个来说, 总会有至少一个`Arc`仍然指向它.
 
 标准库的`Arc`为这个问题提供了一个解决方案: `Weak<T>`. `Weak<T>`也称为弱指针, 它的行为有点像`Arc<T>`, 但不会阻止一个对象被释放. 一个`T`可以在多个`Arc<T>`和`Weak<T>`对象之间共享, 但当所有`Arc<T>`对象都消失后, `T`就会被释放, 不管是否还有`Weak<T>`对象存在.
 
@@ -237,19 +236,19 @@ pub fn get_mut(arc: &mut Self) -> Option<&mut T> {
 
 让我们来实现它.
 
-和之前一样, 当`Arc`对象的数量变为零时, 我们就可以释放其中包含的`T`对象. 然而我们还不能释放并回收`ArcData`, 因为可能仍有弱指针指向它. 只有当最后一个`Weak`指针也消失后, 我们才能释放并回收`ArcData`.
+和之前一样, 当`Arc`对象的数量变为零时, 我们就可以释放其中包含的`T`对象. 然而, 我们还不能释放并回收`ArcData`, 因为可能仍有弱指针指向它. 只有当最后一个`Weak`指针也消失后, 我们才能释放并回收`ArcData`.
 
 所以我们会使用两个计数器: 一个用于"引用`T`的东西的数量", 另一个用于"引用`ArcData<T>`的东西的数量". 换句话说, 第一个计数器和之前一样: 它统计`Arc`对象, 而第二个计数器同时统计`Arc`和`Weak`对象.
 
-我们还需要某种机制, 使我们能够在`ArcData<T>`仍被弱指针使用时释放其中包含的对象(`T`). 我们会使用`Option<T>`, 这样当数据被释放时可以用`None`, 并把它包在`UnsafeCell`中以获得内部可变性(interior mutability)(见第1章的"内部可变性"一节), 使得在`ArcData<T>`并非独占所有时也能这样做:
+我们还需要某种机制, 使我们能够在`ArcData<T>`仍被弱指针使用时释放其中包含的对象(`T`). 我们会使用`Option<T>`, 这样当数据被释放时可以用`None`, 并把它包在`UnsafeCell`中以获得内部可变性(interior mutability)(见第1章的"内部可变性"一节), 使得在`ArcData<T>`并非被独占拥有时也能这样做:
 
 ```rust
 struct ArcData<T> {
-    /// `Arc` 的数量.
+    /// `Arc`的数量.
     data_ref_count: AtomicUsize,
-    /// `Arc` 和 `Weak` 的数量之和.
+    /// `Arc`和`Weak`的数量之和.
     alloc_ref_count: AtomicUsize,
-    /// 数据. 如果只剩下弱指针, 则为 `None`.
+    /// 数据. 如果只剩下弱指针, 则为`None`.
     data: UnsafeCell<Option<T>>,
 }
 ```
@@ -310,15 +309,14 @@ impl<T> Deref for Arc<T> {
     fn deref(&self) -> &T {
         let ptr = self.weak.data().data.get();
 
-        // 安全性: 既然有一个指向数据的 Arc,
+        // 安全性: 既然有一个指向数据的`Arc`,
         // 那么数据就存在, 并且可以被共享.
         unsafe { (*ptr).as_ref().unwrap() }
     }
 }
 ```
 
-
-`Weak<T>`的`Clone`实现相当直接, 它和之前`Arc<T>`的`Clone`实现几乎一模一样:
+`Weak<T>`的`Clone`实现相当直接, 它和之前`Arc<T>`的`Clone`实现几乎完全相同:
 
 ```rust
 impl<T> Clone for Weak<T> {
@@ -331,7 +329,7 @@ impl<T> Clone for Weak<T> {
 }
 ```
 
-在我们新的`Arc<T>`的`Clone`实现中, 我们需要同时增加两个计数器. 我们会简单地使用`self.weak.clone()`来复用上面针对第一个计数器的代码, 这样我们就只需要手动增加第二个计数器:
+在我们新的`Arc<T>`的`Clone`实现中, 我们需要同时增加两个计数器. 我们会直接用`self.weak.clone()`来复用上面针对第一个计数器的代码, 这样我们就只需要手动增加第二个计数器:
 
 ```rust
 impl<T> Clone for Arc<T> {
@@ -379,7 +377,7 @@ impl<T> Drop for Arc<T> {
 
 > 注意: 在Rust中释放一个对象会先运行它的`Drop::drop`函数(如果它实现了`Drop`), 然后逐个递归地释放它的所有字段.
 
-`get_mut`方法中的检查基本保持不变, 只是现在需要把弱指针也考虑进去. 在检查独占性时忽略弱指针看起来似乎可行, 但`Weak<T>`可以在任何时候被升级为`Arc<T>`. 因此, `get_mut`必须检查没有其他`Arc<T>`或`Weak<T>`指针之后, 才能给出`&mut T`:
+`get_mut`方法中的检查基本保持不变, 只是现在需要把弱指针也考虑进去. 在检查独占性时忽略弱指针看起来似乎可行, 但`Weak<T>`可以在任何时候被升级为`Arc<T>`. 因此, `get_mut`必须先确认没有其他`Arc<T>`或`Weak<T>`指针, 才能给出`&mut T`:
 
 ```rust
 impl<T> Arc<T> {
@@ -388,12 +386,12 @@ impl<T> Arc<T> {
     pub fn get_mut(arc: &mut Self) -> Option<&mut T> {
         if arc.weak.data().alloc_ref_count.load(Relaxed) == 1 {
             fence(Acquire);
-            // 安全性: 没有别的东西能访问数据, 因为只有一个 Arc,
+            // 安全性: 没有别的东西能访问数据, 因为只有一个`Arc`,
             // 而我们对它拥有独占访问权, 并且没有弱指针.
             let arcdata = unsafe { arc.weak.ptr.as_mut() };
             let option = arcdata.data.get_mut();
-            // 我们知道数据仍然可用, 因为我们有一个指向它的 Arc,
-            // 所以这里不会 panic.
+            // 我们知道数据仍然可用, 因为我们有一个指向它的`Arc`,
+            // 所以这里不会panic.
             let data = option.as_mut().unwrap();
             Some(data)
         } else {
@@ -407,7 +405,7 @@ impl<T> Arc<T> {
 
 接下来是升级弱指针. 只有数据仍然存在时, 才能把一个`Weak`升级为`Arc`. 如果只剩下弱指针, 那么就没有数据可以通过`Arc`共享了. 所以我们必须增加`Arc`的计数器, 但只有在它还不是零的时候才能这样做. 我们会使用一个比较并交换(compare-and-exchange)循环(见第2章的"比较并交换操作"一节)来完成这件事.
 
-和之前一样, 增加引用计数器使用放宽排序就可以了. 没有任何其他变量上的操作需要严格地发生在这个原子操作之前或之后.
+和之前一样, 增加引用计数器使用放宽排序就可以了. 没有任何针对其他变量的操作需要严格地发生在这个原子操作之前或之后.
 
 ```rust
 impl<T> Weak<T> {
@@ -448,7 +446,6 @@ impl<T> Arc<T> {
 }
 ```
 
-
 ### 测试(Testing It)
 
 为了快速测试我们的成果, 我们会修改之前的单元测试, 让它使用弱指针, 并验证它们能在预期的时候被升级:
@@ -466,7 +463,7 @@ fn test() {
         }
     }
 
-    // 创建一个 Arc 和两个弱指针.
+    // 创建一个`Arc`和两个弱指针.
     let x = Arc::new(("hello", DetectDrop));
     let y = Arc::downgrade(&x);
     let z = Arc::downgrade(&x);
@@ -495,27 +492,26 @@ fn test() {
 
 这段代码同样可以正常编译并运行, 于是我们就有了一个非常可用的手写`Arc`实现.
 
-
 ## 优化(Optimizing)
 
-虽然弱指针很有用, 但`Arc`类型经常在不带任何弱指针的情况下使用. 我们上一个实现的一个缺点是, 克隆和释放`Arc`现在各自都需要两次原子操作, 因为它们必须同时增加或减少两个计数器. 这使得所有`Arc`的使用者都"为弱指针的成本买单", 即使他们根本没有用到弱指针.
+虽然弱指针很有用, 但`Arc`类型经常在不带任何弱指针的情况下使用. 我们上一个实现的一个缺点是, 克隆和释放`Arc`现在各自都需要两次原子操作, 因为它们必须同时增加或减少两个计数器. 这使得所有`Arc`的使用者都要"为弱指针的成本买单", 即使他们根本没有用到弱指针.
 
-解决方案看起来似乎是把`Arc<T>`和`Weak<T>`指针分开计数, 但那样我们就无法原子地检查两个计数器是否都为零了. 为了理解为什么这是个问题, 设想我们有一个线程正在执行下面这个恼人的函数:
+解决方案似乎就是把`Arc<T>`和`Weak<T>`指针分开计数, 但那样我们就无法原子地检查两个计数器是否都为零了. 为了理解为什么这是个问题, 设想我们有一个线程正在执行下面这个恼人的函数:
 
 ```rust
 fn annoying(mut arc: Arc<Something>) {
     loop {
         let weak = Arc::downgrade(&arc);
         drop(arc);
-        println!("I have no Arc!"); // (1)
+        println!("I have no Arc!");
         arc = weak.upgrade().unwrap();
         drop(weak);
-        println!("I have no Weak!"); // (2)
+        println!("I have no Weak!");
     }
 }
 ```
 
-这个线程不断地降级和升级一个`Arc`, 以至于它反复循环经过一些时刻: 在这些时刻它不持有任何`Arc`(1), 而在另一些时刻它不持有任何`Weak`(2). 如果我们检查两个计数器, 看是否还有线程在使用这份分配, 那么只要运气不好, 这个线程就有可能隐藏自己的存在: 在它的第一个打印语句(1)期间检查`Arc`计数器, 而在它的第二个打印语句(2)期间检查`Weak`计数器.
+这个线程不断地降级和升级一个`Arc`, 以至于它反复循环经过一些时刻: 在这些时刻它不持有任何`Arc`, 并打印出`I have no Arc!`; 而在另一些时刻它不持有任何`Weak`, 并打印出`I have no Weak!`. 如果我们检查两个计数器, 看是否还有线程在使用这份分配, 那么只要运气不好, 这个线程就有可能隐藏自己的存在: 在它打印`I have no Arc!`期间检查`Arc`计数器, 而在它打印`I have no Weak!`期间检查`Weak`计数器.
 
 在上一个实现中, 我们通过把每个`Arc`也计为一个`Weak`来解决这个问题. 一个更巧妙的方法是, 把所有`Arc`指针合计为一个单一的`Weak`指针. 这样一来, 只要还存在至少一个`Arc`对象, 弱指针计数器(`alloc_ref_count`)就永远不会变成零, 这一点和我们上一个实现一样, 但克隆一个`Arc`完全不需要碰那个计数器. 只有释放最后一个`Arc`时才会同时减少弱指针计数器.
 
@@ -545,9 +541,9 @@ unsafe impl<T: Sync + Send> Sync for Weak<T> {}
 use std::mem::ManuallyDrop;
 
 struct ArcData<T> {
-    /// `Arc` 的数量.
+    /// `Arc`的数量.
     data_ref_count: AtomicUsize,
-    /// `Weak` 的数量, 如果存在 `Arc` 则再加一.
+    /// `Weak`的数量, 如果存在`Arc`则再加一.
     alloc_ref_count: AtomicUsize,
     /// 数据. 如果只剩下弱指针, 则被释放.
     data: UnsafeCell<ManuallyDrop<T>>,
@@ -589,7 +585,7 @@ impl<T> Deref for Arc<T> {
     type Target = T;
 
     fn deref(&self) -> &T {
-        // 安全性: 既然有一个指向数据的 Arc, 那么数据就存在, 并且可以被共享.
+        // 安全性: 既然有一个指向数据的`Arc`, 那么数据就存在, 并且可以被共享.
         unsafe { &*self.data().data.get() }
     }
 }
@@ -627,7 +623,7 @@ impl<T> Drop for Weak<T> {
 }
 ```
 
-现在我们就来到了这个新的优化实现的关键之处--克隆一个`Arc<T>`现在只需要碰一个计数器:
+现在我们来到了这个新优化实现的核心之处--克隆一个`Arc<T>`如今只需要碰一个计数器:
 
 ```rust
 impl<T> Clone for Arc<T> {
@@ -690,32 +686,32 @@ impl<T> Weak<T> {
 
 和之前不同, `get_mut`方法现在需要检查两个计数器是否都等于1, 才能确定是否只剩下一个`Arc<T>`且没有`Weak<T>`了, 因为现在一个值为1的弱指针计数器可能代表多个`Arc<T>`指针. 读取这两个计数器是两次分别发生在(略微)不同时刻的操作, 所以我们必须非常小心, 不要漏掉任何并发的降级操作, 就像我们在"优化"一节开头看到的那种情况.
 
-如果我们先检查`data_ref_count`是一, 那么就可能在我们检查另一个计数器之前漏掉一个随后的`upgrade()`. 但是, 如果我们先检查`alloc_ref_count`是一, 那么就可能在我们检查另一个计数器之前漏掉一个随后的`downgrade()`.
+如果我们先检查`data_ref_count`是不是1, 那么就可能在我们检查另一个计数器之前漏掉一个随后的`upgrade()`. 但是, 如果我们先检查`alloc_ref_count`是不是1, 那么就可能在我们检查另一个计数器之前漏掉一个随后的`downgrade()`.
 
 摆脱这个困境的办法是短暂地通过"锁住"弱指针计数器来阻止`downgrade()`操作. 要做到这一点, 我们不需要互斥锁之类的东西. 我们可以用一个特殊值, 比如`usize::MAX`, 来表示弱指针计数器的特殊"已锁定"状态. 它只会被锁定非常短暂的时间, 仅够加载另一个计数器, 所以在`downgrade`方法恰好和`get_mut`在同一时刻运行的罕见情况下, 它可以一直自旋到解锁为止.
 
-所以, 在`get_mut`中我们首先要检查`alloc_ref_count`是不是一, 如果确实是一, 就同时把它替换成`usize::MAX`. 这是`compare_exchange`的工作.
+所以, 在`get_mut`中我们首先要检查`alloc_ref_count`是不是1, 如果确实是1, 就同时把它替换成`usize::MAX`. 这是`compare_exchange`的工作.
 
-然后我们还要检查另一个计数器是不是也是一, 之后我们就可以立刻解锁弱指针计数器了. 如果第二个计数器也是一, 我们就知道自己对这份分配和数据拥有独占访问权, 于是可以返回一个`&mut T`.
+然后我们还要检查另一个计数器是不是也是1, 之后我们就可以立刻解锁弱指针计数器了. 如果第二个计数器也是1, 我们就知道自己对这份分配和数据拥有独占访问权, 于是可以返回一个`&mut T`.
 
 ```rust
 pub fn get_mut(arc: &mut Self) -> Option<&mut T> {
-    // Acquire与Weak::drop的Release递减相匹配, 以确保任何
-    // 升级得到的指针在接下来的 data_ref_count.load 中可见.
+    // `Acquire`与`Weak::drop`的`Release`递减相匹配, 以确保任何
+    // 升级得到的指针在接下来的`data_ref_count.load`中可见.
     if arc.data().alloc_ref_count.compare_exchange(
         1, usize::MAX, Acquire, Relaxed
     ).is_err() {
         return None;
     }
     let is_unique = arc.data().data_ref_count.load(Relaxed) == 1;
-    // Release与`downgrade`中的Acquire递增相匹配, 以确保在
-    // `downgrade` 之后对 data_ref_count 的任何修改都不会
-    // 改变上面的 is_unique 结果.
+    // `Release`与`downgrade`中的`Acquire`递增相匹配, 以确保在
+    // `downgrade`之后对`data_ref_count`的任何修改都不会
+    // 改变上面的`is_unique`结果.
     arc.data().alloc_ref_count.store(1, Release);
     if !is_unique {
         return None;
     }
-    // Acquire与Arc::drop的Release递减相匹配, 以确保没有
+    // `Acquire`与`Arc::drop`的`Release`递减相匹配, 以确保没有
     // 别的东西正在访问数据.
     fence(Acquire);
     unsafe { Some(&mut *arc.data().data.get()) }
@@ -724,7 +720,7 @@ pub fn get_mut(arc: &mut Self) -> Option<&mut T> {
 
 正如你可能已经预料到的, 加锁操作(`compare_exchange`)必须使用`Acquire`内存排序, 而解锁操作(`store`)必须使用`Release`内存排序.
 
-如果`compare_exchange`使用`Relaxed`, 那么随后对`data_ref_count`的加载就有可能看不到一个刚刚升级出来的`Weak`指针的新值, 即使`compare_exchange`已经确认所有`Weak`指针都已被释放.
+如果`compare_exchange`使用`Relaxed`, 那么随后对`data_ref_count`的加载就有可能看不到某个`Weak`指针刚刚升级后带来的新值, 即使`compare_exchange`已经确认所有`Weak`指针都已被释放.
 
 如果`store`使用`Relaxed`, 那么前面的加载就有可能观察到一个仍然可以被降级的`Arc`的`Arc::drop`的未来结果.
 
@@ -742,7 +738,7 @@ pub fn downgrade(arc: &Self) -> Weak<T> {
             continue;
         }
         assert!(n < usize::MAX - 1);
-        // Acquire与get_mut的release-store同步.
+        // `Acquire`与`get_mut`的release-store同步.
         if let Err(e) =
             arc.data()
                 .alloc_ref_count
@@ -758,22 +754,22 @@ pub fn downgrade(arc: &Self) -> Weak<T> {
 
 我们为`compare_exchange_weak`使用获取内存排序, 它与`get_mut`函数中的释放存储同步. 否则, 随后`Arc::drop`的效果就有可能在一个运行`get_mut`的线程解锁计数器之前就对它可见了.
 
-换句话说, 这里的获取比较并交换操作实际上"锁住"了`get_mut`, 使它无法成功. 之后的一次`Weak::drop`可以用释放内存排序把计数器减回一, 从而再次"解锁"它.
+换句话说, 这里的获取比较并交换操作实际上"锁住"了`get_mut`, 使它无法成功. 之后的一次`Weak::drop`可以用释放内存排序把计数器减回1, 从而再次"解锁"它.
 
 > 注意: 我们刚才做出的`Arc<T>`和`Weak<T>`的优化实现, 与Rust标准库中包含的实现几乎完全相同.
 
-如果我们运行和之前完全相同的测试(见"测试"一节), 就会看到这个优化实现同样可以编译并通过我们的测试.
+如果我们运行和之前完全相同的测试(见前面"弱指针"一节中的"测试"), 就会看到这个优化实现同样可以编译并通过我们的测试.
 
-> 注意: 如果你觉得为这个优化实现确定正确的内存排序很困难, 不用担心. 许多并发数据结构在正确实现上比这个简单. 这个`Arc`实现之所以被收入本章, 正是因为它在内存排序方面有着棘手的微妙之处.
+> 注意: 如果你觉得为这个优化实现确定正确的内存排序很困难, 不用担心. 许多并发数据结构的正确实现都比这个简单. 这个`Arc`实现之所以被收入本章, 正是因为它在内存排序方面有着棘手的微妙之处.
 
 ## 小结(Summary)
 
 - `Arc<T>`为一个引用计数的分配提供共享所有权.
-- 通过检查引用计数器是否恰好为一, `Arc<T>`可以有条件地提供独占访问(`&mut T`).
+- 通过检查引用计数器是否恰好为1, `Arc<T>`可以有条件地提供独占访问(`&mut T`).
 - 增加原子引用计数器可以使用放宽操作, 但最后一次减少必须与之前所有减少同步.
 - 弱指针(`Weak<T>`)可以用来避免环.
 - `NonNull<T>`类型表示一个指向`T`且永不为空的指针.
 - `ManuallyDrop<T>`类型可以用来通过`unsafe`代码手动决定何时释放一个`T`.
 - 一旦涉及一个以上的原子变量, 事情就会变得复杂起来.
-- 实现一个临时的(自旋)锁有时是同时操作多个原子变量的一种有效策略.
+- 实现一个临时构造的(自旋)锁, 有时是同时操作多个原子变量的一种有效策略.
 
