@@ -1028,3 +1028,254 @@ a:
 
 强排序架构的流行带来的一个不幸后果是, 某些类别的内存排序错误很容易一直不被发现. 在需要`Acquire`或`Release`的地方使用`Relaxed`是错误的, 但可能在偶然的情况下
 
+
+意外地工作得很好, 前提是编译器没有重排序你的原子操作.
+
+> 注意: 记住, 并非只有处理器才会导致事情乱序发生. 编译器也被允许重排序它生成的指令, 只要它把内存排序约束考虑进去.
+>
+> 在实践中, 编译器往往对涉及原子操作的优化非常保守, 但将来这很可能会改变.
+
+这意味着人们很容易写出错误的并发代码, 它在x86-64上(意外地)运行得完全正常, 但为ARM64处理器编译并运行时却可能崩溃.
+
+让我们试着正好这么做.
+
+我们会创建一个由自旋锁保护的计数器, 但把所有内存排序都改成`Relaxed`. 我们不必费心去创建自定义类型或编写unsafe代码. 相反, 我们只需用一个`AtomicBool`作为锁, 用一个`AtomicUsize`作为计数器.
+
+为了确保编译器不会成为重排序我们操作的那一方, 我们会使用`std::sync::compiler_fence()`函数把那些本该是`Acquire`或`Release`的操作告知编译器, 但不告知处理器.
+
+我们会让四个线程反复地加锁, 递增计数器并解锁--每个线程一百万次. 把这一切放在一起, 我们得到如下代码:
+
+```rust
+fn main() {
+    let locked = AtomicBool::new(false);
+    let counter = AtomicUsize::new(0);
+
+    thread::scope(|s| {
+        // 启动四个线程, 每个迭代一百万次.
+        for _ in 0..4 {
+            s.spawn(|| for _ in 0..1_000_000 {
+                // 获取锁, 但使用了错误的内存排序.
+                while locked.swap(true, Relaxed) {}
+                compiler_fence(Acquire);
+
+                // 在持有锁的情况下, 以非原子方式递增计数器.
+                let old = counter.load(Relaxed);
+                let new = old + 1;
+                counter.store(new, Relaxed);
+
+                // 释放锁, 但使用了错误的内存排序.
+                compiler_fence(Release);
+                locked.store(false, Relaxed);
+            });
+        }
+    });
+
+    println!("{}", counter.into_inner());
+}
+```
+
+如果锁工作正常, 我们会期望计数器的最终值恰好是四百万. 注意递增计数器是以非原子方式进行的, 用的是分开的一次加载和一次存储而不是单个`fetch_add`, 以确保自旋锁的任何问题都会导致漏掉递增, 从而得到更小的计数器总值.
+
+在装有x86-64处理器的计算机上把这个程序运行几次, 得到:
+
+```text
+4000000
+4000000
+4000000
+```
+
+正如预期的那样, 我们"免费"得到了释放与获取语义, 我们的错误没有引起任何问题.
+
+在2021年的Android手机和Raspberry Pi 3 model B上试这个, 它们都使用ARM64处理器, 结果得到同样的输出:
+
+```text
+4000000
+4000000
+4000000
+```
+
+这表明并非所有ARM64处理器都会用上它们指令重排序的所有形式, 尽管我们无法基于这个实验做太多推断.
+
+在2021年的Apple iMac上试这个时(它包含一个基于ARM64的Apple M1处理器), 我们得到了不同的结果:
+
+```text
+3988255
+3982153
+3984205
+```
+
+我们之前隐藏的错误突然变成了一个真正的问题--一个只在弱排序系统上才可见的问题. 计数器只差了大约0.4%, 显示出这类问题可能有多么细微. 在现实场景中, 像这样的问题可能很长时间都不会被发现.
+
+> 注意: 在尝试复现上面的结果时, 不要忘记开启优化(用`cargo run --release`或`rustc -O`). 在没有优化的情况下, 同样的代码常常会产生多得多的指令, 这会掩盖指令重排序的细微效应.
+
+### 内存屏障(Memory Fences)
+
+还有一类与内存排序相关的指令我们尚未看到: 内存屏障. 内存屏障(memory fence)或内存栏栅(memory barrier)指令用于表示`std::sync::atomic::fence`, 我们在第3章的"内存屏障"一节讨论过它.
+
+正如我们之前所见, x86-64和ARM64上的内存排序全都是关于指令重排序的. 一条屏障指令阻止某些类型的指令
+
+
+被重排序越过它.
+
+获取屏障必须阻止之前的加载操作与任何在它之后的内存操作重排序. 同样, 释放屏障必须阻止之后的存储操作与任何在它之前的内存操作重排序. 顺序一致的屏障必须阻止所有在它之前的内存操作与屏障之后的内存操作重排序.
+
+在x86-64上, 基本的内存排序语义已经满足了获取和释放屏障的需求. 无论如何, 这个架构都不允许这些屏障所阻止的那些类型的重排序.
+
+让我们直接来看看这四种不同的屏障在x86-64和ARM64上分别编译成什么指令:
+
+**Rust源码**
+
+```rust
+pub fn a() {
+    fence(Acquire);
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    ret
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+    dmb ishld
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a() {
+    fence(Release);
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    ret
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+    dmb ish
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a() {
+    fence(AcqRel);
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    ret
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+    dmb ish
+    ret
+```
+
+**Rust源码**
+
+```rust
+pub fn a() {
+    fence(SeqCst);
+}
+```
+
+**编译后的x86-64**
+
+```rust
+a:
+    mfence
+    ret
+```
+
+**编译后的ARM64**
+
+```rust
+a:
+    dmb ish
+    ret
+```
+
+不出所料, x86-64上的释放和获取屏障不会产生任何指令. 在这个架构上, 我们"免费"得到了释放与获取语义. 只有`SeqCst`屏障会产生一条`mfence`(memory fence)指令. 这条指令确保在继续之前, 它之前的所有内存操作都已完成.
+
+在ARM64上, 对应的指令是`dmb ish`(data memory barrier, inner shared domain). 与x86-64不同, 它也用于`Release`和`AcqRel`, 因为这个架构并不隐式提供获取和释放语义. 对于`Acquire`, 则使用一个影响稍小的变体: `dmb ishld`. 这个变体只等待加载操作完成, 但自由地允许之前的存储操作被重排序越过它.
+
+与我们之前在原子操作上看到的情况类似, 我们看到x86-64"免费"给了我们释放和获取屏障, 而在ARM64上, 顺序一致的屏障与释放屏障代价相同.
+
+## 小结(Summary)
+
+- 在x86-64和ARM64上, 放宽的加载和存储操作与非原子等价物完全相同.
+- x86-64上(以及自ARMv8.1起的ARM64上)常见的原子取回并修改和比较并交换操作有它们自己的指令.
+- 在x86-64上, 没有等价指令的原子操作会编译成一个比较并交换循环.
+- 在ARM64上, 任何原子操作都可以用一个load-linked/store-conditional循环来表示: 一个在所尝试的内存操作被打断时自动重新开始的循环.
+- 缓存以缓存行为单位工作, 缓存行的大小通常是64字节.
+- 缓存通过缓存一致性协议(例如写直达或MESI)保持一致.
+- 填充(padding), 例如通过`#[repr(align(64))]`, 可以通过防止伪共享来帮助提升性能.
+- 一次加载操作可能比一次失败的比较并交换操作便宜得多, 部分原因是后者常常要求对缓存行的独占访问.
+- 指令重排序在单线程程序内部是不可见的.
+- 在大多数架构上(包括x86-64和ARM64), 内存排序就是阻止某些类型的指令重排序.
+- 在x86-64上, 每个内存操作都具有获取和释放语义, 使得它与放宽操作一样便宜或昂贵. 除存储和屏障之外的一切操作还免费具有顺序一致语义.
+- 在ARM64上, 获取和释放语义不像放宽操作那样便宜, 但确实免费包含了顺序一致语义.
+
+本章中我们见过的汇编指令的汇总可以在图 7-1 中找到.
+
+```text
+加载(load)
+架构      | 非原子 | Relaxed | Acquire | SeqCst
+ARMv8     | ldr    | ldr     | ldar    | ldar
+x86-64    | mov    | mov     | mov     | mov
+
+存储(store)
+架构      | 非原子 | Relaxed | Release | SeqCst
+ARMv8     | str    | str     | stlr    | stlr
+x86-64    | mov    | mov     | mov     | xchg
+
+swap
+架构      | 非原子 | Relaxed       | Acquire       | Release       | AcqRel        | SeqCst
+ARMv8     | ldr,str| ldxr,stxr,cbnz| ldxr,stxr,cbnz| ldxr,stxr,cbnz| ldxr,stxr,cbnz| ldxr,stxr,cbnz
+ARMv8.1   |        | swp           | swpa          | swpl          | swpal         | swpal
+x86-64    | mov,mov| xchg          | xchg          | xchg          | xchg          | xchg
+
+fetch_op
+架构      | 非原子 | Relaxed              | Acquire              | Release              | AcqRel               | SeqCst
+ARMv8     | ldr,str| ldxr,op,stxr,cbnz    | ldaxr,op,stxr,cbnz   | ldxr,op,stlxr,cbnz   | ldaxr,op,stlxr,cbnz  | ldaxr,op,stlxr,cbnz
+ARMv8.1   |        | ld<op>               | ld<op>a              | ld<op>l              | ld<op>al             | ld<op>al
+x86-64    | mov,op | lock op              | lock op              | lock op              | lock op              | lock op
+x86-64    |        | xadd,bts,btr,btc 或  |                      |                      |                      | mov,lock cmpxchg,jne
+          |        | mov,lock cmpxchg,jne |                      |                      |                      |
+
+compare_exchange
+架构      | 弱(weak)              | 强(strong)
+ARMv8     | ldaxr,cmp,b.ne,stlxr  | ldaxr,cmp,b.ne,stlxr,cbnz
+ARMv8.1   | casal                 | casal
+x86-64    | lock cmpxchg          | lock cmpxchg
+注: 1 表示 ldxr 或 ldaxr; 2 表示 stxr 或 stlxr; 3 表示 cas, casa, casl 或 casal.
+
+fence
+架构      | Acquire  | Release | AcqRel | SeqCst
+ARMv8     | dmb ishld| dmb ish | dmb ish| dmb ish
+x86-64    | -        | -       | -      | mfence
+```
+
+图 7-1. 各种原子操作在ARM64和x86-64上针对每种内存排序编译成的指令总览
+
