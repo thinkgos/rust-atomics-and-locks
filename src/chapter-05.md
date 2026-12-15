@@ -505,3 +505,120 @@ note: this function takes ownership of the receiver `self`, which moves `sender`
 不幸的是, 新的问题可能会出现, 导致更多的运行时开销. 在这个例子中, 问题在于所有权的拆分, 为此我们不得不求助于`Arc`, 并付出一次内存分配的代价.
 
 在安全, 便利, 灵活性, 简单性和性能之间做出权衡是不幸的, 但有时无法避免. Rust总体上力求让你轻松地在所有这些方面都表现出色, 但有时会让你牺牲一点某一方面来最大化另一方面.
+## 通过借用避免内存分配(Borrowing to Avoid Allocation)
+
+我们刚刚设计的基于`Arc`的通道实现使用起来非常方便--代价是一些性能, 因为它必须分配内存. 如果我们想为效率做优化, 可以通过让使用者负责共享的`Channel`对象, 用一些便利换取性能. 与其在幕后负责`Channel`的分配和所有权, 我们可以强制使用者创建一个能被`Sender`和`Receiver`借用的`Channel`. 这样, 他们可以选择把这个`Channel`直接放进一个局部变量, 从而避免分配内存的开销.
+
+我们也不得不牺牲一些简单性, 因为现在必须处理借用和生命周期.
+
+所以, 这三个类型现在看起来如下, `Channel`重新变为公开的, 而`Sender`和`Receiver`在某个生命周期内借用它.
+
+```rust
+pub struct Channel<T> {
+    message: UnsafeCell<MaybeUninit<T>>,
+    ready: AtomicBool,
+}
+
+unsafe impl<T> Sync for Channel<T> where T: Send {}
+
+pub struct Sender<'a, T> {
+    channel: &'a Channel<T>,
+}
+
+pub struct Receiver<'a, T> {
+    channel: &'a Channel<T>,
+}
+```
+
+我们不再使用`channel()`函数来创建(`Sender`, `Receiver`)对, 而是回到本章前面用过的`Channel::new`, 让使用者可以把这样的对象创建为一个局部变量.
+
+此外, 我们还需要一种方式, 让使用者创建会借用该`Channel`的`Sender`和`Receiver`对象. 这需要是一次独占借用(`&mut Channel`), 以确保同一个通道不可能有多个发送者或接收者. 通过同时提供`Sender`和`Receiver`, 我们可以把这次独占借用拆分成两个共享借用, 使得发送者和接收者都能引用这个通道, 同时阻止其他任何东西碰这个通道.
+
+这就引出了下面的实现:
+
+```rust
+impl<T> Channel<T> {
+    pub const fn new() -> Self {
+        Self {
+            message: UnsafeCell::new(MaybeUninit::uninit()),
+            ready: AtomicBool::new(false),
+        }
+    }
+
+    pub fn split<'a>(&'a mut self) -> (Sender<'a, T>, Receiver<'a, T>) {
+        *self = Self::new();
+        (Sender { channel: self }, Receiver { channel: self })
+    }
+}
+```
+
+`split`方法, 连同它有些复杂的签名, 值得仔细看一看. 它通过一个独占引用独占地借用`self`, 但把它拆分成两个共享引用, 分别包在`Sender`和`Receiver`类型里. `'a`生命周期表明这两个对象都借用了某个生命周期有限的东西; 在这里就是`Channel`自身. 由于`Channel`被独占借用, 只要`Sender`或`Receiver`对象还存在, 调用者就无法借用或移动它.
+
+然而, 一旦这两个对象都不再存在, 可变借用就到期了, 编译器就会欣然允许第二次调用`split()`来再次借用这个`Channel`对象. 虽然我们可以假定在`Sender`和`Receiver`仍然存在时`split()`不会被再次调用, 但我们无法阻止在这些对象被释放或被遗忘之后再调用一次`split()`. 我们需要确保不会意外地为一个`ready`标志已经置位的通道创建新的`Sender`或`Receiver`对象, 因为那会破坏那些防止未定义行为的假设.
+
+通过在`split()`中把`*self`覆盖为一个新的空通道, 我们确保在创建`Sender`和`Receiver`状态时它处于预期的状态. 这还会在旧的`*self`上调用`Drop`实现, 由它负责释放之前已发送但未被接收的消息.
+
+> 注意: 由于`split`签名中的生命周期来自`self`, 它可以被省略. 上面代码片段中`split`的签名与下面这个不那么啰嗦的版本完全相同:
+>
+> ```rust
+> pub fn split(&mut self) -> (Sender<T>, Receiver<T>) { … }
+> ```
+>
+> 虽然这个版本没有明确显示返回的对象借用了`self`, 但编译器仍然会完全按照检查那个更啰嗦的版本的方式, 检查生命周期的正确使用.
+其余的方法和`Drop`实现与我们的基于`Arc`的实现相同, 只是`Sender`和`Receiver`类型多了一个`'_`生命周期参数. (如果你忘了这些, 编译器会贴心地建议加上它们.) 为了完整起见, 这里是其余的代码:
+
+```rust
+impl<T> Sender<'_, T> {
+    pub fn send(self, message: T) {
+        unsafe { (*self.channel.message.get()).write(message) };
+        self.channel.ready.store(true, Release);
+    }
+}
+
+impl<T> Receiver<'_, T> {
+    pub fn is_ready(&self) -> bool {
+        self.channel.ready.load(Relaxed)
+    }
+
+    pub fn receive(self) -> T {
+        if !self.channel.ready.swap(false, Acquire) {
+            panic!("no message available!");
+        }
+        unsafe { (*self.channel.message.get()).assume_init_read() }
+    }
+}
+
+impl<T> Drop for Channel<T> {
+    fn drop(&mut self) {
+        if *self.ready.get_mut() {
+            unsafe { self.message.get_mut().assume_init_drop() }
+        }
+    }
+}
+```
+
+让我们测试一下!
+
+```rust
+fn main() {
+    let mut channel = Channel::new();
+    thread::scope(|s| {
+        let (sender, receiver) = channel.split();
+        let t = thread::current();
+        s.spawn(move || {
+            sender.send("hello world!");
+            t.unpark();
+        });
+
+        while !receiver.is_ready() {
+            thread::park();
+        }
+
+        assert_eq!(receiver.receive(), "hello world!");
+    });
+}
+```
+
+与基于`Arc`的版本相比, 便利性的下降相当小: 我们只需要多写一行来手动创建一个`Channel`对象. 但请注意, 通道必须在作用域之前创建, 才能向编译器证明它的存在会比发送者和接收者都更久.
+
+要亲眼看看编译器的借用检查器如何工作, 可以试着在不同位置再加上一次`channel.split()`调用. 你会看到, 在线程作用域内第二次调用它会导致错误, 而在作用域之后调用则是可以接受的. 甚至在作用域之前调用`split()`也没问题, 只要你在作用域开始之前就不再使用返回的`Sender`和`Receiver`.
