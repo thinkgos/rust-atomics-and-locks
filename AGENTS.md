@@ -69,10 +69,12 @@ rust-atomics-and-locks/
 1. 代码元素: 关键字, 类型名, 函数/方法名, trait 名, 宏名, 属性, 模块/路径, crate 名, 命令行, 编译错误信息, URL, 文件名.
    一律用反引号包裹: `Box::new`, `Ordering::Relaxed`, `#[repr(C)]`, `std::thread::spawn`.
 2. 工具与生态名称: Rust, Cargo, rustc, clippy, rustup, mdBook, Rustacean 等.
-3. 惯用英文术语 (不译, 不加引号直写): trait, crate, token, panic, unwrap, lint, monomorphization, vtable, DST 等.
+3. 惯用英文术语 (不译, 不加引号直写): trait, crate, token, panic, drop, unwrap, lint, monomorphization, vtable, DST 等.
    注意: trait 不译作"特征", crate 不译作"库", panic 不译作"恐慌".
+   drop 不译作"释放" (Rust 的 Drop 机制统一写作 drop, 与 release 排序, 释放锁区分开):
+   如 被 drop, drop 一个 Arc, drop 掉守卫; 而"释放"用于 release(释放排序/释放存储/释放锁)与 free/deallocate(释放并回收).
 
-**概念性术语**: 译为中文, 但**首次出现时**附英文原文, 格式为 `中文(`english`)`, 后文直接用中文.
+**概念性术语**: 译为中文, 但**首次出现时**附英文原文, 格式为 `中文(english)` (英文附注不加反引号), 后文直接用中文.
 统一译法 (全书保持一致, 未列出的术语以先译章节为准).
 
 基础术语:
@@ -82,7 +84,7 @@ rust-atomics-and-locks/
 | ownership               | 所有权   | borrow                  | 借用     |
 | lifetime                | 生命周期 | scope                   | 作用域   |
 | move                    | 移动     | copy / clone            | 复制/克隆 |
-| drop                    | 释放     | leak                    | 泄漏     |
+| drop                    | drop(不译) | leak                  | 泄漏     |
 | variable / value        | 变量/值  | pointer / reference     | 指针/引用 |
 | stack / heap            | 栈/堆    | place                   | 位置     |
 | closure                 | 闭包     | iterator                | 迭代器   |

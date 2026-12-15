@@ -28,18 +28,12 @@
 
 ```rust
 ldr x, 1234 // 从内存地址1234加载到x
-li y, 0
-// 把y设为0
-inc x
-// 把x加一
-add y, x
-// 把x加到y
-mul x, 3
-// 把x乘以3
-cmp y, 10
-// 把y与10比较
-jne -5
-// 如果不相等, 则向后跳五条指令
+li y, 0     // 把y设为0
+inc x       // 把x加一
+add y, x    // 把x加到y
+mul x, 3    // 把x乘以3
+cmp y, 10   // 把y与10比较
+jne -5      // 如果不相等, 则向后跳五条指令
 str 1234, x // 把x存储到内存地址1234
 ```
 
@@ -50,14 +44,14 @@ str 1234, x // 把x存储到内存地址1234
 使用标签, 前面的例子可能会变成这样:
 
 ```rust
-ldr x, SOME_VAR
-li y, 0
+         ldr x, SOME_VAR
+         li y, 0
 my_loop: inc x
-add y, x
-mul x, 3
-cmp y, 10
-jne my_loop
-str SOME_VAR, x
+         add y, x
+         mul x, 3
+         cmp y, 10
+         jne my_loop
+         str SOME_VAR, x
 ```
 
 由于标签的名字只是汇编的一部分, 而不是二进制机器码的一部分, 反汇编器不会知道最初使用了哪些标签, 很可能只会使用像label1和var2这样毫无意义的生成名字.
@@ -483,7 +477,7 @@ ret
 
 ## 缓存(Caching)
 
-读写内存很慢, 很容易花费与执行几十或几百条指令相当的时间. 这就是为什么所有高性能处理器都实现缓存(caching), 以尽可能避免与相对缓慢的内存打交道. 现代处理器中内存缓存的确切实现细节很复杂, 部分属于专有信息, 而且最重要的是, 在我们编写软件时大多与我们无关. 毕竟, "cache"这个名字来自法语词"caché", 意思是"隐藏的". 尽管如此, 理解大多数处理器实现缓存背后的基本原理, 在为性能优化软件时可以极其有用. (当然, 我们并不需要为多了解一个有趣的话题找借口.)
+读写内存很慢, 很容易花费与执行几十或几百条指令相当的时间. 这就是为什么所有高性能处理器都实现缓存(caching), 以尽可能避免与相对缓慢的内存打交道. 现代处理器中内存缓存的确切实现细节很复杂, 部分属于专有信息, 而且最重要的是, 在我们编写软件时大多与我们无关. 毕竟, *cache*这个名字来自法语词*caché*, 意思是*隐藏的*. 尽管如此, 理解大多数处理器实现缓存背后的基本原理, 在为性能优化软件时可以极其有用. (当然, 我们并不需要为多了解一个有趣的话题找借口.)
 
 除了非常小的微控制器之外, 几乎所有现代处理器都使用缓存. 这样的处理器从不直接与主内存交互, 而是把每一个读写请求都通过它的缓存来路由. 如果一条指令需要从内存读取某些东西, 处理器会向它的缓存索取那份数据. 如果数据已经被缓存, 缓存会很快地用缓存的数据回应, 从而避免与主内存交互. 否则, 它就得走慢路径, 缓存可能不得不向主内存索取相关数据的一份副本. 一旦主内存作出回应, 缓存不仅最终会回应最初的读取请求, 还会记住这份数据, 以便下次再被请求时能更快地回应. 如果缓存满了, 它会丢弃一些它认为最不可能有用的旧数据来腾出空间.
 
@@ -627,12 +621,12 @@ fn main() {
 为了试一试, 我们可以把(后台线程的)存储操作换成一个永远不会成功的`compare_exchange`调用:
 
 ```rust
-...
+…
 loop {
     // 永远不会成功, 因为A永远不是10.
     black_box(A.compare_exchange(10, 20, Relaxed, Relaxed).is_ok());
 }
-...
+…
 ```
 
 因为`A`永远是零, 这个`compare_exchange`操作永远不会成功. 它会加载`A`的当前值, 但从不把它更新为新值.
@@ -666,7 +660,7 @@ fn main() {
 }
 ```
 
-运行它会得到与之前类似的结果: 在同一台x86-64计算机上要花好几秒. 即使`A[0]`, `A[1]`和`A[2]`各自只被一个线程使用, 我们仍然看到了与在两个线程上使用同一个变量时相同的效应. 原因在于`A[1]`与另外两个变量中的某一个或两个共享同一条缓存行. 运行后台线程的处理器核心反复索取包含`A[0]`和`A[2]`的那条(些)缓存行的独占访问, 而这条缓存行也包含`A[1]`, 从而拖慢了对`A[1]`的"无关"操作. 这种效应称为伪共享(false sharing).
+运行它会得到与之前类似的结果: 在同一台x86-64计算机上要花好几秒. 即使`A[0]`, `A[1]`和`A[2]`各自只被一个线程使用, 我们仍然看到了与在*两个*线程上使用同一个变量时相同的效应. 原因在于`A[1]`与另外两个变量中的某一个或两个共享同一条缓存行. 运行后台线程的处理器核心反复索取包含`A[0]`和`A[2]`的那条(些)缓存行的独占访问, 而这条缓存行也包含`A[1]`, 从而拖慢了对`A[1]`的"无关"操作. 这种效应称为伪共享(false sharing).
 
 我们可以通过把原子变量之间隔得更远, 让它们各自拥有自己的缓存行来避免这一点. 如前所述, 64字节是缓存行大小的一个合理猜测, 所以让我们试着把我们的原子变量包进一个64字节对齐的结构体, 如下所示:
 
@@ -756,7 +750,7 @@ fn main() {
 
 在x86-64处理器上, 加载操作永远不会显得发生在其后的某个内存操作之后. 同样, 这个架构不允许存储操作显得发生在它之前的某个内存操作之前. 你在x86-64上可能看到的唯一一种重排序, 是存储操作被延迟到之后的某个加载操作之后.
 
-> 注意: 由于x86-64架构的重排序限制, 它常被描述为强排序架构, 尽管有些人更愿意把这个术语留给那些保持所有内存操作顺序的架构.
+> 注意: 由于x86-64架构的重排序限制, 它常被描述为强排序架构, 尽管有些人更愿意把这个术语留给那些保持*所有*内存操作顺序的架构.
 
 这些限制满足了获取加载(acquire-load)的所有需求(因为加载永远不会与之后的某个操作重排序), 也满足了释放存储(release-store)的所有需求(因为存储永远不会与之前的某个操作重排序). 这意味着在x86-64上, 我们"免费"得到了释放与获取语义: 释放和获取操作与放宽操作完全相同.
 
@@ -1095,7 +1089,7 @@ fn main() {
 
 ### 内存屏障(Memory Fences)
 
-还有一类与内存排序相关的指令我们尚未看到: 内存屏障(memory fence). 内存屏障或内存栅栏(memory barrier)指令用于表示`std::sync::atomic::fence`, 我们在第3章的"内存屏障"一节讨论过它.
+还有一类与内存排序相关的指令我们尚未看到: 内存屏障(memory fence). 内存屏障(也即 memory barrier)指令用于表示`std::sync::atomic::fence`, 我们在第3章的"内存屏障"一节讨论过它.
 
 正如我们之前所见, x86-64和ARM64上的内存排序全都是关于指令重排序的. 一条屏障指令阻止某些类型的指令被重排序越过它.
 
@@ -1212,7 +1206,7 @@ a:
 - 在ARM64上, 任何原子操作都可以用一个load-linked/store-conditional循环来表示: 一个在所尝试的内存操作被打断时自动重新开始的循环.
 - 缓存以缓存行为单位工作, 缓存行的大小通常是64字节.
 - 缓存通过缓存一致性协议(例如写直达或MESI)保持一致.
-- 填充, 例如通过`#[repr(align(64))]`, 可以通过防止伪共享来帮助提升性能.
+- 填充, 例如通过`#[repr(align(64))]`, 可以通过防止*伪共享*来帮助提升性能.
 - 一次加载操作可能比一次失败的比较并交换操作便宜得多, 部分原因是后者常常要求对缓存行的独占访问.
 - 指令重排序在单线程程序内部是不可见的.
 - 在大多数架构上(包括x86-64和ARM64), 内存排序就是阻止某些类型的指令重排序.
@@ -1233,24 +1227,23 @@ ARMv8     | str    | str     | stlr    | stlr
 x86-64    | mov    | mov     | mov     | xchg
 
 swap
-架构      | 非原子 | Relaxed       | Acquire       | Release       | AcqRel        | SeqCst
-ARMv8     | ldr,str| ldxr,stxr,cbnz| ldxr,stxr,cbnz| ldxr,stxr,cbnz| ldxr,stxr,cbnz| ldxr,stxr,cbnz
-ARMv8.1   |        | swp           | swpa          | swpl          | swpal         | swpal
-x86-64    | mov,mov| xchg          | xchg          | xchg          | xchg          | xchg
+架构      | 非原子 | Relaxed        | Acquire        | Release        | AcqRel         | SeqCst
+ARMv8     | ldr,str| ldxr,stxr,cbnz | ldaxr,stxr,cbnz| ldxr,stlxr,cbnz| ldaxr,stlxr,cbnz| ldaxr,stlxr,cbnz
+ARMv8.1   |        | swp            | swpa           | swpl           | swpal          | swpal
+x86-64    | mov,mov| xchg           | xchg           | xchg           | xchg           | xchg
 
 fetch_op
-架构      | 非原子 | Relaxed              | Acquire              | Release              | AcqRel               | SeqCst
-ARMv8     | ldr,str| ldxr,op,stxr,cbnz    | ldaxr,op,stxr,cbnz   | ldxr,op,stlxr,cbnz   | ldaxr,op,stlxr,cbnz  | ldaxr,op,stlxr,cbnz
-ARMv8.1   |        | ld<op>               | ld<op>a              | ld<op>l              | ld<op>al             | ld<op>al
-x86-64    | mov,op | lock op              | lock op              | lock op              | lock op              | lock op
-x86-64    |        | xadd,bts,btr,btc 或  |                      |                      |                      | mov,lock cmpxchg,jne
-          |        | mov,lock cmpxchg,jne |                      |                      |                      |
+架构      | 非原子    | Relaxed              | Acquire              | Release              | AcqRel               | SeqCst
+ARMv8     | ldr,op,str| ldxr,op,stxr,cbnz    | ldaxr,op,stxr,cbnz   | ldxr,op,stlxr,cbnz   | ldaxr,op,stlxr,cbnz  | ldaxr,op,stlxr,cbnz
+ARMv8.1   |          | ld<op>               | ld<op>a              | ld<op>l              | ld<op>al             | ld<op>al
+x86-64(op)| op       | lock op              | lock op              | lock op              | lock op              | lock op
+x86-64(fetch and op) | mov,op | lock xadd,bts,btr,btc 或 mov,op,lock cmpxchg,jne | 同左 | 同左 | 同左 | 同左
 
 compare_exchange
-架构      | 弱(weak)              | 强(strong)
-ARMv8     | ldaxr,cmp,b.ne,stlxr  | ldaxr,cmp,b.ne,stlxr,cbnz
-ARMv8.1   | casal                 | casal
-x86-64    | lock cmpxchg          | lock cmpxchg
+架构      | 弱(weak)                     | 强(strong)
+ARMv8     | ldaxr¹,cmp,b.ne,stlxr²,clrex | ldaxr¹,cmp,b.ne,stlxr²,cbnz,clrex
+ARMv8.1   | casal³                       | casal³
+x86-64    | lock cmpxchg                 | lock cmpxchg
 注: 1 表示 ldxr 或 ldaxr; 2 表示 stxr 或 stlxr; 3 表示 cas, casa, casl 或 casal.
 
 fence
