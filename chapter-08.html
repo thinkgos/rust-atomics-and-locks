@@ -1,0 +1,512 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>第8章-操作系统原语 - Rust Atomics and Locks 中文翻译</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+        <!-- MathJax -->
+        <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-d3ba3e7a.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-7d2eecf2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Rust Atomics and Locks 中文翻译</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/thinkgos/rust-atomics-and-locks" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="第8章-操作系统原语"><a class="header" href="#第8章-操作系统原语">第8章 操作系统原语</a></h1>
+<p>到目前为止, 我们主要关注的是非阻塞(non-blocking)操作. 如果我们想实现互斥锁或条件变量之类的东西, 也就是能够等待另一个线程解锁或通知它的机制, 我们就需要一种高效地阻塞当前线程的方法. 正如我们在第4章中看到的那样, 我们可以不用操作系统的帮助, 通过自旋(spinning), 也就是一遍又一遍地反复尝试某件事来自己做到这一点, 但这很容易浪费大量的处理器时间. 然而, 如果我们想要高效地阻塞, 就需要操作系统内核(kernel)的帮助.</p>
+<p>内核, 或者更具体地说, 内核中的调度器(scheduler)部分, 负责决定哪个进程或线程在何时运行, 运行多久, 以及在哪个处理器核心上运行. 当一个线程正在等待某件事发生时, 内核可以不再给它任何处理器时间, 转而优先考虑那些能更好地利用这一稀缺资源的其他线程.</p>
+<p>我们需要一种方式告诉内核我们正在等待某件事, 并请求它让我们的线程睡眠, 直到相关的事情发生.</p>
+<h2 id="与内核交互interfacing-with-the-kernel"><a class="header" href="#与内核交互interfacing-with-the-kernel">与内核交互(Interfacing with the Kernel)</a></h2>
+<p>与内核通信的方式在很大程度上取决于操作系统, 而且往往还取决于操作系统的版本. 通常, 这些工作的细节被隐藏在一个或多个替我们处理这些事情的库后面. 例如, 使用Rust标准库, 我们只要调用<code>File::open()</code>就能打开一个文件, 而不需要了解操作系统内核接口的任何细节. 类似地, 使用C标准库libc, 可以调用标准的<code>fopen()</code>函数来打开文件. 调用这样的函数最终会导致一次对操作系统内核的调用, 也就是系统调用(system call), 它通常通过一条专门的处理器指令完成. (在某些架构上, 那条指令的字面名称就是<code>syscall</code>.)</p>
+<p>程序通常被期望–有时甚至被要求–不直接发起任何系统调用, 而是使用操作系统随附的更高层的库. 在Unix系统上, 例如基于Linux的系统, libc承担着提供内核标准接口这一特殊角色.</p>
+<p>“可移植操作系统接口”(Portable Operating System Interface)标准, 更常被称为POSIX标准, 其中包含了对Unix系统上libc的额外要求. 例如, 除了C标准中的<code>fopen()</code>函数, POSIX还额外要求存在用于打开文件的更底层的<code>open()</code>和<code>openat()</code>函数, 它们通常直接对应一个系统调用. 由于libc在Unix系统上的特殊地位, 用C以外的语言编写的程序通常仍然使用libc来完成它们与内核的所有交互.</p>
+<p>Rust软件, 包括标准库, 经常通过同名的libc crate来使用libc.</p>
+<p>具体到Linux, 系统调用接口被保证是稳定的, 这让我们可以绕过libc直接发起系统调用. 虽然这不是最常见或最被推荐的做法, 但它正在慢慢变得更流行.</p>
+<p>然而, 在macOS上–它也是一个遵循POSIX标准的Unix操作系统–内核的系统调用接口并不稳定, 我们不应该直接使用它. 程序被允许使用的唯一稳定接口, 是由系统随附的库提供的, 例如libc, libc++, 以及面向C, C++, Objective-C和Swift(Apple首选的编程语言)的各种其他库.</p>
+<p>Windows不遵循POSIX标准. 它不随附一个作为内核主要接口的扩展libc, 而是随附一组独立的库, 例如<code>kernel32.dll</code>, 它们提供Windows特有的函数, 例如用于打开文件的<code>CreateFileW</code>. 就像在macOS上一样, 我们不应该使用未文档化的更底层函数, 也不应该直接发起系统调用.</p>
+<p>通过它们的库, 操作系统为我们提供了需要与内核交互的同步原语(synchronization primitive), 例如互斥锁和条件变量. 这些原语的实现中哪一部分属于这样的库, 哪一部分属于内核, 在不同操作系统之间差别很大. 例如, 有时互斥锁的加锁和解锁操作直接对应一个内核系统调用, 而在其他系统上, 库会处理大部分操作, 只在某个线程需要被阻塞或唤醒时才执行系统调用. (后者往往更高效, 因为执行系统调用可能很慢.)</p>
+<h2 id="posix"><a class="header" href="#posix">POSIX</a></h2>
+<p>作为POSIX线程扩展(POSIX Threads extensions, 更常被称为pthreads)的一部分, POSIX规定了用于并发的数据类型和函数. 虽然从技术上讲它们被规定为独立的系统库libpthread的一部分, 但如今这些功能往往直接包含在libc中.</p>
+<p>除了创建和汇合线程(分别是<code>pthread_create</code>和<code>pthread_join</code>)之类的功能之外, pthread还提供了最常见的同步原语: 互斥锁(<code>pthread_mutex_t</code>), 读写锁(<code>pthread_rwlock_t</code>)和条件变量(<code>pthread_cond_t</code>).</p>
+<h3 id="pthread_mutex_t"><a class="header" href="#pthread_mutex_t">pthread_mutex_t</a></h3>
+<p>pthread的互斥锁必须通过调用<code>pthread_mutex_init()</code>来初始化, 并通过<code>pthread_mutex_destroy()</code>来销毁. 初始化函数接受一个<code>pthread_mutexattr_t</code>类型的参数, 可以用它来配置互斥锁的某些属性.</p>
+<p>其中一个属性是它在递归加锁时的行为. 递归加锁发生在已经持有某个锁的同一个线程试图再次锁住它的时候. 在默认设置(<code>PTHREAD_MUTEX_DEFAULT</code>)下, 这会导致未定义行为, 但也可以配置为导致错误(<code>PTHREAD_MUTEX_ERRORCHECK</code>), 导致死锁(<code>PTHREAD_MUTEX_NORMAL</code>), 或者让第二次加锁成功(<code>PTHREAD_MUTEX_RECURSIVE</code>).</p>
+<p>这些互斥锁通过<code>pthread_mutex_lock()</code>或<code>pthread_mutex_trylock()</code>加锁, 通过<code>pthread_mutex_unlock()</code>解锁.</p>
+<p>此外, 与Rust标准库的互斥锁不同, 它们还支持带时间限制的加锁, 这是通过<code>pthread_mutex_timedlock()</code>实现的.</p>
+<p><code>pthread_mutex_t</code>可以不调用<code>pthread_mutex_init()</code>, 而是通过给它赋值为<code>PTHREAD_MUTEX_INITIALIZER</code>来静态初始化. 然而, 这只适用于使用默认设置的互斥锁.</p>
+<h3 id="pthread_rwlock_t"><a class="header" href="#pthread_rwlock_t">pthread_rwlock_t</a></h3>
+<p>pthread的读写锁通过<code>pthread_rwlock_init()</code>和<code>pthread_rwlock_destroy()</code>来初始化和销毁. 与互斥锁类似, 使用默认设置的<code>pthread_rwlock_t</code>也可以用<code>PTHREAD_RWLOCK_INITIALIZER</code>静态初始化.</p>
+<p>与pthread互斥锁相比, 可以通过初始化函数配置的pthread读写锁属性要少得多. 其中最值得注意的是, 试图递归地对它加写锁总是会导致死锁.</p>
+<p>然而, 试图递归地获取额外的读锁被保证会成功, 即使有写者在等待也是如此. 这实际上排除了任何优先考虑写者而非读者的高效实现, 这就是为什么大多数pthread实现都优先考虑读者.</p>
+<p>它的接口与<code>pthread_mutex_t</code>的接口几乎完全相同, 包括对时间限制的支持, 只是每个加锁函数都有两个变体: 一个供读者使用(<code>pthread_rwlock_rdlock</code>), 一个供写者使用(<code>pthread_rwlock_wrlock</code>). 也许令人意外的是, 只有一个解锁函数(<code>pthread_rwlock_unlock</code>), 用于解锁这两种锁中的任何一种.</p>
+<h3 id="pthread_cond_t"><a class="header" href="#pthread_cond_t">pthread_cond_t</a></h3>
+<p>pthread条件变量与pthread互斥锁一起使用. 它通过<code>pthread_cond_init</code>和<code>pthread_cond_destroy</code>来初始化和销毁, 并有几个可以配置的属性. 其中最值得注意的是, 我们可以配置时间限制使用单调时钟(monotonic clock, 类似Rust的<code>Instant</code>)还是实时时钟(real-time clock, 类似Rust的<code>SystemTime</code>, 有时也被称为“挂钟时间“(wall-clock time)). 使用默认设置的条件变量, 例如用<code>PTHREAD_COND_INITIALIZER</code>静态初始化的条件变量, 使用实时时钟.</p>
+<p>等待这样的条件变量(可以选择带时间限制)是通过<code>pthread_cond_timedwait()</code>完成的. 唤醒一个正在等待的线程是通过调用<code>pthread_cond_signal()</code>完成的, 或者, 要一次性唤醒所有正在等待的线程, 则使用<code>pthread_cond_broadcast()</code>.</p>
+<p>pthread提供的其余同步原语还有屏障(<code>pthread_barrier_t</code>), 自旋锁(<code>pthread_spinlock_t</code>)和一次性初始化(<code>pthread_once_t</code>), 我们不会讨论它们.</p>
+<h3 id="在rust中封装wrapping-in-rust"><a class="header" href="#在rust中封装wrapping-in-rust">在Rust中封装(Wrapping in Rust)</a></h3>
+<p>看起来我们可以很容易地把这些pthread同步原语暴露给Rust, 只要把它们对应的C类型(通过libc crate)方便地包装在一个Rust struct中即可, 像这样:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Mutex {
+    m: libc::pthread_mutex_t,
+}
+<span class="boring">}</span></code></pre>
+<p>然而, 这样做有几个问题, 因为这个pthread类型是为C设计的, 而不是为Rust设计的.</p>
+<p>首先, Rust有关于可变性和借用的规则, 这些规则通常不允许在共享的情况下对某个东西进行可变操作. 由于<code>pthread_mutex_lock</code>之类的函数很可能会修改互斥锁, 我们就需要内部可变性(interior mutability)来确保这是可以接受的. 所以, 我们必须把它包装在一个<code>UnsafeCell</code>中:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Mutex {
+    m: UnsafeCell&lt;libc::pthread_mutex_t&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>一个严重得多的问题与移动(move)有关.</p>
+<p>在Rust中, 我们一直在移动对象. 例如, 从函数中返回一个对象, 把它作为参数传递, 或者简单地把它赋值到一个新的位置. 我们拥有的一切(并且没有被其他任何东西借用的), 我们都可以自由地把它移动到一个新的位置.</p>
+<p>然而在C中, 这一点并不普遍成立. 在C中, 一个类型依赖其内存地址保持不变是相当常见的. 例如, 它可能包含一个指向自身的指针, 或者在某个全局数据结构中存储一个指向自身的指针. 在这种情况下, 把它移动到一个新的位置可能会导致未定义行为.</p>
+<p>我们讨论过的那些pthread类型并不保证它们可以被移动, 这在Rust中就成了一个相当大的问题. 即使是一个简单的, 符合Rust习惯的<code>Mutex::new()</code>函数也是个问题: 它会返回一个互斥锁对象, 而这会把它移动到内存中的一个新位置.</p>
+<p>由于使用者总是可以移动他们拥有的任何互斥锁对象, 我们要么需要让他们承诺不会那样做, 办法是把接口标记为不安全(<code>unsafe</code>); 要么需要剥夺他们的所有权, 把所有东西都藏在一个包装器后面(<code>std::pin::Pin</code>可以用于此). 这两种都不是好方案, 因为它们会影响我们互斥锁类型的接口, 使它非常容易出错并且/或者用起来很不方便.</p>
+<p>这个问题的一个解决方案是把互斥锁包装在一个<code>Box</code>中. 通过把pthread互斥锁放在它自己的内存分配中, 即使它的所有者被移动了, 它也会留在内存中的同一个位置.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Mutex {
+    m: Box&lt;UnsafeCell&lt;libc::pthread_mutex_t&gt;&gt;,
+}
+<span class="boring">}</span></code></pre>
+<blockquote>
+<p>注意: 在Rust 1.62之前, <code>std::sync::Mutex</code>在所有Unix平台上就是这样实现的.</p>
+</blockquote>
+<p>这种方法的缺点在于开销: 现在每个互斥锁都会有自己的内存分配, 这给互斥锁的创建, 销毁和使用增加了可观的开销. 另一个缺点是它使得<code>new</code>函数无法成为<code>const</code>, 这妨碍了拥有静态互斥锁.</p>
+<p>即使<code>pthread_mutex_t</code>可以被移动, 一个<code>const fn new</code>也只能用默认设置来初始化它, 而默认设置在递归加锁时会导致未定义行为. 没有办法设计出一个能阻止递归加锁的安全接口, 所以这意味着我们必须把<code>lock</code>函数标记为<code>unsafe</code>, 让使用者承诺他们不会那样做.</p>
+<p>我们的<code>Box</code>方案还遗留了一个问题, 它出现在<code>drop</code>一个已被锁定的互斥锁时. 看起来, 在设计得当的情况下, 应该不可能在<code>Mutex</code>处于锁定状态时<code>drop</code>它, 因为当它还被<code>MutexGuard</code>借用时是不可能<code>drop</code>它的. <code>MutexGuard</code>必须先被<code>drop</code>, 从而解锁<code>Mutex</code>.</p>
+<p>然而在Rust中, 忘记(或泄漏)一个对象而不<code>drop</code>它是安全的. 这意味着可以写出像这样的代码:</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    let m = Mutex::new(..);
+    let guard = m.lock(); // 锁住它 ..
+    std::mem::forget(guard); // .. 但不解锁.
+}</code></pre>
+<p>在上面的例子中, <code>m</code>会在作用域结束时被<code>drop</code>, 而此时它仍然处于锁定状态. 按照Rust编译器的说法, 这没问题, 因为守卫(guard)已经被泄漏, 再也无法使用了.</p>
+<p>然而, pthread规定, 对一个已被锁定的互斥锁调用<code>pthread_mutex_destroy()</code>并不保证能正常工作, 而且可能导致未定义行为. 一种变通办法是在<code>drop</code>我们的<code>Mutex</code>时先尝试锁住(再解锁)这个pthread互斥锁, 如果它已经被锁定, 就panic(或者泄漏那个<code>Box</code>), 但这会增加更多的开销.</p>
+<p>这些问题不仅仅适用于<code>pthread_mutex_t</code>, 也适用于我们讨论过的其他类型. 总的来说, pthread同步原语的设计对C来说没问题, 只是不太适合Rust.</p>
+<h2 id="linux"><a class="header" href="#linux">Linux</a></h2>
+<p>在Linux系统上, pthread同步原语全都是用futex系统调用实现的. 它的名字来自“fast user-space mutex“(快速用户空间互斥锁), 因为当初添加这个系统调用的动机就是让库(例如pthread实现)能够包含一个快速而高效的互斥锁实现. 不过它比这要灵活得多, 可以用来构建许多不同的同步工具.</p>
+<p>futex系统调用是在2003年被添加到Linux内核中的, 此后经历了多次改进和扩展. 一些其他操作系统后来也添加了类似的功能, 其中最值得注意的是Windows 8在2012年添加的<code>WaitOnAddress</code>(我们稍后会在本章的“Windows“一节中讨论). 2020年, C++语言甚至在其标准库中添加了对类似futex的基本操作的支持, 新增了<code>atomic_wait</code>和<code>atomic_notify</code>函数.</p>
+<h3 id="futex"><a class="header" href="#futex">Futex</a></h3>
+<p>在Linux上, <code>SYS_futex</code>是一个系统调用, 它实现了多种都作用于一个32位原子整数的操作. 其中主要的两个操作是<code>FUTEX_WAIT</code>和<code>FUTEX_WAKE</code>. wait操作让一个线程睡眠, 而对同一个原子变量执行wake操作会再次唤醒该线程.</p>
+<p>这些操作不会在原子整数中存储任何东西. 相反, 内核会记住哪些线程正在哪个内存地址上等待, 以便wake操作能唤醒正确的线程.</p>
+<p>在第1章的“等待: 线程停放与条件变量“一节中, 我们看到其他用于阻塞和唤醒线程的机制都需要一种方式来确保wake操作不会在竞态中丢失. 对于线程停放, 这个问题是通过让<code>unpark()</code>操作也对此后的<code>park()</code>操作生效来解决的. 而对于条件变量, 这由与条件变量一起使用的互斥锁来处理.</p>
+<p>对于futex的wait和wake操作, 使用的则是另一种机制. wait操作接受一个参数, 用来指定我们期望该原子变量具有的值, 如果该值不匹配, 它就拒绝阻塞. wait操作相对于wake操作是原子地执行的, 这意味着在检查期望值与它真正进入睡眠之间, 不会有任何wake信号丢失.</p>
+<p>如果我们确保在wake操作之前刚刚修改了原子变量的值, 就可以确定一个即将开始等待的线程不会进入睡眠, 这样即使错过了futex wake操作也不再要紧.</p>
+<p>让我们看一个最小的例子来实际体会这一点.</p>
+<p>首先, 我们需要能够调用这些系统调用. 我们可以使用libc crate中的<code>syscall</code>函数来做到这一点, 并把每个系统调用都包装在一个方便的Rust函数中, 如下所示:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>#[cfg(not(target_os = "linux"))]
+compile_error!("Linux only. Sorry!");
+
+pub fn wait(a: &amp;AtomicU32, expected: u32) {
+    // 关于系统调用的签名, 请参阅futex(2)手册页.
+    unsafe {
+        libc::syscall(
+            libc::SYS_futex, // futex系统调用.
+            a as *const AtomicU32, // 要操作的原子变量.
+            libc::FUTEX_WAIT, // futex操作.
+            expected, // 期望的值.
+            std::ptr::null::&lt;libc::timespec&gt;(), // 没有超时.
+        );
+    }
+}
+
+pub fn wake_one(a: &amp;AtomicU32) {
+    // 关于系统调用的签名, 请参阅futex(2)手册页.
+    unsafe {
+        libc::syscall(
+            libc::SYS_futex, // futex系统调用.
+            a as *const AtomicU32, // 要操作的原子变量.
+            libc::FUTEX_WAKE, // futex操作.
+            1, // 要唤醒的线程数.
+        );
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>现在, 作为一个用法示例, 让我们用这些函数让一个线程等待另一个线程. 我们使用一个初始化为零的原子变量, 主线程会在它上面进行futex等待. 第二个线程会把该变量改为1, 然后对它执行一次futex唤醒操作来唤醒主线程.</p>
+<p>就像线程停放和在条件变量上等待一样, futex的wait操作可能会虚假唤醒(spurious wake-up), 即使什么事情都没有发生. 因此, 它最常见的用法是放在一个循环中, 如果我们要等待的条件还没有满足就重复执行.</p>
+<p>让我们看看下面的例子:</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    let a = AtomicU32::new(0);
+
+    thread::scope(|s| {
+        s.spawn(|| {
+            thread::sleep(Duration::from_secs(3));
+            a.store(1, Relaxed);
+            wake_one(&amp;a);
+        });
+
+        println!("Waiting...");
+        while a.load(Relaxed) == 0 {
+            wait(&amp;a, 0);
+        }
+        println!("Done!");
+    });
+}</code></pre>
+<p>❶派生出来的线程会在几秒之后把原子变量设为1(<code>a.store(1, Relaxed)</code>).</p>
+<p>❷然后它执行一次futex唤醒操作(<code>wake_one(&amp;a)</code>)来唤醒主线程(如果主线程正在睡眠的话), 以便主线程能看到该变量已经改变.</p>
+<p>❸主线程只要该变量还是零就一直循环(<code>while a.load(Relaxed) == 0</code>), 然后才继续打印它的最后一条消息.</p>
+<p>❹futex的wait操作(<code>wait(&amp;a, 0)</code>)用于让线程进入睡眠. 非常重要的一点是, 该操作在进入睡眠之前会检查<code>a</code>是否仍然为零, 这正是派生的线程发出的信号不可能在❸和❹之间丢失的原因. 要么❶(以及因此❷)还没有发生, 于是它进入睡眠; 要么❶(也许还有❷)已经发生, 于是它立即继续执行.</p>
+<p>这里有一个重要的观察: 如果在进入<code>while</code>循环之前<code>a</code>就已经被设为1, 那么<code>wait</code>调用就完全被避免了. 类似地, 如果主线程还把它是否已经开始等待信号这一点也存储到原子变量中(通过把它设为零或一之外的值), 那么发信号的线程就可以在主线程还没有开始等待时跳过futex唤醒操作. 这正是基于futex的同步原语如此之快的原因: 由于状态由我们自己管理, 除非真的需要阻塞, 我们不需要依赖内核.</p>
+<blockquote>
+<p>注意: 从Rust 1.48起, 标准库在Linux上的线程停放函数就是这样实现的. 它们为每个线程使用一个原子变量, 该变量有三种可能的状态: 零表示空闲和初始状态, 一表示“已解除停放但尚未停放“, 负一表示“已停放但尚未解除停放“.</p>
+</blockquote>
+<p>在第9章中, 我们将使用这些操作来实现互斥锁, 条件变量和读写锁.</p>
+<h3 id="futex操作futex-operations"><a class="header" href="#futex操作futex-operations">Futex操作(Futex Operations)</a></h3>
+<p>除了wait和wake操作之外, futex系统调用还支持其他几种操作. 在本节中, 我们将简要讨论该系统调用支持的每一个操作.</p>
+<p>futex的第一个参数始终是一个指向要操作的32位原子变量的指针. 第二个参数是一个代表操作的常量, 例如<code>FUTEX_WAIT</code>, 最多可以在它上面加上两个标志: <code>FUTEX_PRIVATE_FLAG</code>和/或<code>FUTEX_CLOCK_REALTIME</code>, 我们将在下面讨论它们. 其余参数取决于具体操作, 并在下面每个操作的说明中给出.</p>
+<h4 id="futex_wait"><a class="header" href="#futex_wait">FUTEX_WAIT</a></h4>
+<p>这个操作接受两个额外的参数: 原子变量被期望具有的值, 以及一个指向<code>timespec</code>的指针, 表示最长的等待时间.</p>
+<p>如果原子变量的值与期望值匹配, wait操作就会阻塞, 直到被某个wake操作唤醒, 或者直到<code>timespec</code>指定的时长过去. 如果指向<code>timespec</code>的指针为空, 就没有时间限制. 此外, wait操作可能会在时间限制到达之前虚假唤醒并返回, 而没有对应的wake操作.</p>
+<p>检查和阻塞这两个动作相对于其他futex操作是作为单个原子操作发生的, 这意味着不会有任何wake信号在两者之间丢失.</p>
+<p>默认情况下, <code>timespec</code>指定的时长是单调时钟(类似Rust的<code>Instant</code>)上的时长. 通过加上<code>FUTEX_CLOCK_REALTIME</code>标志, 则会改用实时时钟(类似Rust的<code>SystemTime</code>).</p>
+<p>返回值表明期望值是否匹配, 以及是否到达了超时时间.</p>
+<h4 id="futex_wake"><a class="header" href="#futex_wake">FUTEX_WAKE</a></h4>
+<p>这个操作接受一个额外的参数: 要唤醒的线程数, 类型为<code>i32</code>.</p>
+<p>它会唤醒指定数量的, 在同一个原子变量上的wait操作中阻塞的线程. (如果正在等待的线程没有那么多, 则唤醒得更少.) 最常见的做法是把这个参数设为1, 只唤醒一个线程, 或者设为<code>i32::MAX</code>, 唤醒所有线程.</p>
+<p>返回被唤醒的线程数.</p>
+<h4 id="futex_wait_bitset"><a class="header" href="#futex_wait_bitset">FUTEX_WAIT_BITSET</a></h4>
+<p>这个操作接受四个额外的参数: 原子变量被期望具有的值, 一个指向<code>timespec</code>的指针, 表示最长的等待时间, 一个会被忽略的指针, 以及一个32位的位集(bitset, 一个<code>u32</code>).</p>
+<p>这个操作的行为与<code>FUTEX_WAIT</code>相同, 但有两处差别.</p>
+<p>第一处差别是它接受一个位集参数, 可以用来只等待特定的wake操作, 而不是同一个原子变量上的所有wake操作. <code>FUTEX_WAKE</code>操作永远不会被忽略, 但如果等待的位集和唤醒的位集没有任何共同的1位, 那么来自<code>FUTEX_WAKE_BITSET</code>操作的信号就会被忽略.</p>
+<p>例如, 位集为<code>0b0101</code>的<code>FUTEX_WAKE_BITSET</code>操作会唤醒位集为<code>0b1100</code>的<code>FUTEX_WAIT_BITSET</code>操作, 但不会唤醒位集为<code>0b0010</code>的那个.</p>
+<p>在实现读写锁之类的东西时, 这可能很有用, 可以只唤醒写者而不唤醒任何读者. 然而要注意, 对两种不同的等待者使用两个独立的原子变量, 可能比只用一个原子变量更高效, 因为内核会为每个原子变量维护一个单一的等待者列表.</p>
+<p>与<code>FUTEX_WAIT</code>的另一处差别是, <code>timespec</code>被当作绝对时间戳使用, 而不是时长. 因此, <code>FUTEX_WAIT_BITSET</code>常常与<code>u32::MAX</code>(所有位都置位)的位集一起使用, 实际上把它变成了一个普通的<code>FUTEX_WAIT</code>操作, 只是时间限制用的是绝对时间戳.</p>
+<h4 id="futex_wake_bitset"><a class="header" href="#futex_wake_bitset">FUTEX_WAKE_BITSET</a></h4>
+<p>这个操作接受四个额外的参数: 要唤醒的线程数, 两个会被忽略的指针, 以及一个32位的位集(一个<code>u32</code>).</p>
+<p>这个操作与<code>FUTEX_WAKE</code>完全相同, 只是它不会唤醒位集不重叠的<code>FUTEX_WAIT_BITSET</code>操作. (参见上面的<code>FUTEX_WAIT_BITSET</code>.)</p>
+<p>使用<code>u32::MAX</code>(所有位都置位)的位集时, 它与<code>FUTEX_WAKE</code>完全相同.</p>
+<h4 id="futex_requeue"><a class="header" href="#futex_requeue">FUTEX_REQUEUE</a></h4>
+<p>这个操作接受三个额外的参数: 要唤醒的线程数(一个<code>i32</code>), 要重排队(requeue)的线程数(一个<code>i32</code>), 以及第二个原子变量的地址.</p>
+<p>这个操作会唤醒给定数量的正在等待的线程, 然后把给定数量的剩余等待线程重排队, 让它们改为在另一个原子变量上等待.</p>
+<p>被重排队的等待线程会继续等待, 但不再受对主原子变量的wake操作影响. 相反, 它们现在由对第二个原子变量的wake操作唤醒.</p>
+<p>这对于实现条件变量的“通知所有“(notify all)操作之类的东西很有用. 与其唤醒所有线程–它们随后都会去尝试锁定一个互斥锁, 很可能马上让除一个之外的所有线程都在该互斥锁上等待–我们可以只唤醒一个线程, 并把其他所有线程重排队, 让它们直接去等待那个互斥锁, 而不必先把它们唤醒.</p>
+<p>就像<code>FUTEX_WAKE</code>操作一样, 可以用<code>i32::MAX</code>的值来重排队所有正在等待的线程. (把要唤醒的线程数指定为<code>i32::MAX</code>不太有用, 因为那会使这个操作等价于<code>FUTEX_WAKE</code>.)</p>
+<p>返回被唤醒的线程数.</p>
+<h4 id="futex_cmp_requeue"><a class="header" href="#futex_cmp_requeue">FUTEX_CMP_REQUEUE</a></h4>
+<p>这个操作接受四个额外的参数: 要唤醒的线程数(一个<code>i32</code>), 要重排队的线程数(一个<code>i32</code>), 第二个原子变量的地址, 以及主原子变量被期望具有的值.</p>
+<p>这个操作与<code>FUTEX_REQUEUE</code>几乎完全相同, 只是当主原子变量的值与期望值不匹配时, 它会拒绝执行. 对值的检查和重排队操作相对于其他futex操作是原子地发生的.</p>
+<p>与<code>FUTEX_REQUEUE</code>不同, 它返回被唤醒和被重排队的线程数之和.</p>
+<h4 id="futex_wake_op"><a class="header" href="#futex_wake_op">FUTEX_WAKE_OP</a></h4>
+<p>这个操作接受四个额外的参数: 在主原子变量上要唤醒的线程数(一个<code>i32</code>), 在第二个原子变量上可能唤醒的线程数(一个<code>i32</code>), 第二个原子变量的地址, 以及一个同时编码了要执行的操作和要进行的比较的32位值.</p>
+<p>这是一个非常专门化的操作, 它会修改第二个原子变量, 唤醒一定数量在主原子变量上等待的线程, 检查第二个原子变量的先前值是否满足给定条件, 如果满足, 就再在第二个原子变量上唤醒一定数量的线程.</p>
+<p>换句话说, 除了整个操作相对于其他futex操作是原子地发生的这一点之外, 它等同于下面的代码:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let old = atomic2.fetch_update(Relaxed, Relaxed, some_operation);
+wake(atomic1, N);
+if some_condition(old) {
+    wake(atomic2, M);
+}
+<span class="boring">}</span></code></pre>
+<p>要执行的修改操作和要检查的条件都由系统调用的最后一个参数指定, 编码在它的32位之中. 操作可以是以下几种之一: 赋值, 加法, 按位或, 按位与非(and-not), 以及按位异或, 并带有一个12位的参数, 或者一个为2的幂的32位参数. 比较可以从<code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>和<code>&gt;=</code>中选择, 并带有一个12位的参数.</p>
+<p>关于这个参数编码的细节, 参见<code>futex(2)</code>的Linux手册页, 或者使用crates.io上的<code>linux-futex</code> crate, 它包含一种构造该参数的便捷方式.</p>
+<p>这个操作返回被唤醒线程的总数.</p>
+<p>乍一看这似乎是一个灵活的操作, 有很多用例. 然而, 它只是为了GNU libc中的一个特定用例而设计的, 那里需要从两个单独的原子变量唤醒两个线程. 那个特定情形已经被另一种不再使用<code>FUTEX_WAKE_OP</code>的实现取代了.</p>
+<p><code>FUTEX_PRIVATE_FLAG</code>可以加到这些操作中的任何一个上, 以便在同一个原子变量上的所有相关futex操作都来自同一进程的线程时启用一种可能的优化, 而通常就是这种情况. 要利用它, 每个相关的futex操作都必须包含这同一个标志. 通过让内核假定不会与其他进程交互, 它可以在执行futex操作时跳过一些原本可能昂贵的步骤, 从而提高性能.</p>
+<p>除了Linux之外, NetBSD也支持上面描述的所有futex操作. OpenBSD也有一个<code>futex</code>系统调用, 但只支持<code>FUTEX_WAIT</code>, <code>FUTEX_WAKE</code>和<code>FUTEX_REQUEUE</code>操作. FreeBSD没有原生的<code>futex</code>系统调用, 但包含一个名为<code>_umtx_op</code>的系统调用, 它的功能与<code>FUTEX_WAIT</code>和<code>FUTEX_WAKE</code>几乎相同: <code>UMTX_OP_WAIT</code>(用于64位原子变量), <code>UMTX_OP_WAIT_UINT</code>(用于32位原子变量)和<code>UMTX_OP_WAKE</code>. Windows也包含行为与futex等待和唤醒操作非常相似的函数, 我们会在本章后面讨论.</p>
+<blockquote>
+<p>新的Futex操作(New Futex Operations)</p>
+<p>截至2022年发布的Linux 5.16, 还有一个额外的futex系统调用: <code>futex_waitv</code>. 这个新系统调用允许同时等待多个futex, 方法是向它提供一个要等待的原子变量列表(以及它们的期望值). 阻塞在<code>futex_waitv</code>上的线程可以被对指定变量中任何一个的唤醒操作唤醒.</p>
+<p>这个新系统调用还为未来的扩展留出了空间. 例如, 可以指定要等待的原子变量的大小. 虽然最初的实现只支持32位原子变量, 就像原来的<code>futex</code>系统调用一样, 但将来可能会扩展以包含8位, 16位和64位原子变量.</p>
+</blockquote>
+<h3 id="优先级继承futex操作priority-inheritance-futex-operations"><a class="header" href="#优先级继承futex操作priority-inheritance-futex-operations">优先级继承Futex操作(Priority Inheritance Futex Operations)</a></h3>
+<p>优先级反转(priority inversion)是一个问题, 它发生在高优先级线程被阻塞在一个由低优先级线程持有的锁上时. 高优先级线程的优先级实际上被“反转“了, 因为它现在必须等待低优先级线程释放锁才能继续推进.</p>
+<p>这个问题的一个解决方案是优先级继承(priority inheritance), 即造成阻塞的线程继承正在等待它的最高优先级线程的优先级, 在低优先级线程持有锁期间临时提高它的优先级.</p>
+<p>除了我们之前讨论的七个futex操作之外, 还有六个专门为实现优先级继承锁而设计的优先级继承futex操作.</p>
+<p>我们之前讨论的一般futex操作对原子变量的确切内容没有任何要求. 我们可以自己选择这32位代表什么. 然而, 对于优先级继承互斥锁, 内核需要能够理解该互斥锁是否已加锁, 如果已加锁, 是哪个线程锁定了它.</p>
+<p>为了避免在每次状态变化时都必须发起系统调用, 优先级继承futex操作规定了32位原子变量的确切内容, 以便内核能够理解它: 最高位表示是否有任何线程在等待锁定该互斥锁, 最低的30位包含持有锁的线程的线程ID(Linux的tid, 不是Rust的<code>ThreadId</code>), 未加锁时为零.</p>
+<p>作为一个额外的特性, 如果持有锁的线程在没有解锁的情况下终止, 内核会设置第二高位, 但仅在有等待者时才会这样做. 这使互斥锁可以具有健壮性(robust): 这个词用于描述一种能够优雅处理其“拥有“线程意外终止这种情况的互斥锁.</p>
+<p>优先级继承futex操作与标准互斥锁操作一一对应: 加锁用<code>FUTEX_LOCK_PI</code>, 解锁用<code>FUTEX_UNLOCK_PI</code>, 不阻塞地加锁用<code>FUTEX_TRYLOCK_PI</code>. 此外, <code>FUTEX_CMP_REQUEUE_PI</code>和<code>FUTEX_WAIT_REQUEUE_PI</code>操作可用于实现与优先级继承互斥锁配对的条件变量.</p>
+<p>我们不会详细讨论这些操作. 细节参见<code>futex(2)</code>的Linux手册页, 或者crates.io上的<code>linux-futex</code> crate.</p>
+<h2 id="macos"><a class="header" href="#macos">macOS</a></h2>
+<p>macOS自带的内核支持各种有用的低层并发相关系统调用. 然而, 就像大多数操作系统一样, 内核接口不被认为是稳定的, 我们不应该直接使用它.</p>
+<p>软件与macOS内核交互的唯一方式应该是通过随系统一起提供的库. 这些库包括它为C(libc), C++(libc++), Objective-C和Swift提供的标准库实现.</p>
+<p>作为一个符合POSIX的Unix系统, macOS的C库包含完整的pthread实现. 其他语言中的标准锁往往在底层使用pthread的原语.</p>
+<p>与其他操作系统上的等价物相比, pthread的锁在macOS上往往相对较慢. 原因之一是macOS上的锁默认表现为公平锁(fair lock). 这意味着当多个线程尝试锁定同一个互斥锁时, 它们会按到达顺序得到服务, 就像一个完美的队列. 虽然公平性可以是一个令人满意的性质, 但它会显著降低性能, 尤其是在竞争激烈的情况下.</p>
+<h3 id="os_unfair_lock"><a class="header" href="#os_unfair_lock">os_unfair_lock</a></h3>
+<p>除了pthread原语之外, macOS 10.12还引入了一个新的轻量级平台特定的互斥锁, 它是不公平的: <code>os_unfair_lock</code>. 它的大小只有32位, 用<code>OS_UNFAIR_LOCK_INIT</code>常量静态初始化, 并且不需要销毁. 它可以通过<code>os_unfair_lock_lock()</code>(阻塞)或<code>os_unfair_lock_trylock()</code>(非阻塞)来加锁, 并通过<code>os_unfair_lock_unlock()</code>来解锁.</p>
+<p>不幸的是, 它既没有配套的条件变量, 也没有读写锁变体.</p>
+<h2 id="windows"><a class="header" href="#windows">Windows</a></h2>
+<p>Windows操作系统随附一组库, 它们共同构成Windows API, 通常被称为“Win32 API“(即使在64位系统上也是如此). 它构成了“原生API“(Native API)之上的一层: 后者是与内核之间基本未文档化的接口, 我们不应该直接使用它.</p>
+<p>Windows API通过微软官方的<code>windows</code>和<code>windows-sys</code> crate提供给Rust程序, 它们都可以在crates.io上获得.</p>
+<h3 id="重量级内核对象heavyweight-kernel-objects"><a class="header" href="#重量级内核对象heavyweight-kernel-objects">重量级内核对象(Heavyweight Kernel Objects)</a></h3>
+<p>Windows上许多较旧的同步原语完全由内核管理, 这使它们相当重量级, 并赋予它们与其他内核管理的对象(例如文件)类似的性质. 它们可以被多个进程使用, 可以被命名并按其名称定位, 而且支持像文件那样细粒度的权限. 例如, 可以允许某个进程等待某个对象, 但不允许它通过该对象发送信号来唤醒其他进程.</p>
+<p>这些重量级的内核管理同步对象包括<code>Mutex</code>(可以加锁和解锁), <code>Event</code>(可以被通知并等待), 以及<code>WaitableTimer</code>(可以在选定的时间之后或周期性地自动被通知). 创建这样的对象会得到一个<code>HANDLE</code>, 就像打开一个文件一样, 它可以很容易地被传递, 并与常规的<code>HANDLE</code>函数一起使用; 其中最值得注意的是那一组wait函数. 这些函数让我们可以等待一个或多个各种类型的对象, 包括重量级同步原语, 进程, 线程以及各种形式的I/O.</p>
+<h3 id="轻量级对象lighter-weight-objects"><a class="header" href="#轻量级对象lighter-weight-objects">轻量级对象(Lighter-Weight Objects)</a></h3>
+<p>Windows API中包含的一个更轻量级的同步原语是临界区(critical section).</p>
+<p>临界区这个术语指的是程序中的一部分, 一段“区段“代码, 不能被一个以上的线程并发进入. 用于保护临界区的机制通常被称为互斥锁. 然而在这个例子中, 微软把“临界区“这个名字用在了机制本身上, 很可能是因为“互斥锁“这个名字已经被上面讨论的重量级<code>Mutex</code>对象占用了.</p>
+<p>Windows的<code>CRITICAL_SECTION</code>实际上是一个递归互斥锁, 只是它使用“进入“(enter)和“离开“(leave)这两个术语, 而不是“加锁“和“解锁“. 作为一个递归互斥锁, 它被设计为只防范其他线程. 它允许同一个线程多次锁定(或“进入“)它, 并要求该线程也解锁(离开)同样次数.</p>
+<p>这是在Rust中封装这个类型时要记住的一点. 成功地锁定(进入)一个<code>CRITICAL_SECTION</code>不应该产生一个指向它所保护数据的独占引用(<code>&amp;mut T</code>). 否则, 一个线程就可以利用这一点创建两个指向同一数据的独占引用, 这会立即导致未定义行为.</p>
+<p><code>CRITICAL_SECTION</code>使用<code>InitializeCriticalSection()</code>函数初始化, 用<code>DeleteCriticalSection()</code>销毁, 并且不能被移动. 它通过<code>EnterCriticalSection()</code>或<code>TryEnterCriticalSection()</code>来加锁, 并通过<code>LeaveCriticalSection()</code>来解锁.</p>
+<blockquote>
+<p>注意: 直到Rust 1.51为止, <code>std::sync::Mutex</code>在Windows XP上都是基于一个(通过<code>Box</code>分配的)<code>CRITICAL_SECTION</code>对象实现的. (Rust 1.51放弃了对Windows XP的支持.)</p>
+</blockquote>
+<h3 id="瘦读写锁slim-reader-writer-locks"><a class="header" href="#瘦读写锁slim-reader-writer-locks">瘦读写锁(Slim reader-writer locks)</a></h3>
+<p>从Windows Vista(以及Windows Server 2008)开始, Windows API包含了一个好得多的, 非常轻量级的加锁原语: 瘦读写锁(slim reader-writer lock), 简称SRW锁.</p>
+<p><code>SRWLOCK</code>类型的大小只有一个指针, 可以用<code>SRWLOCK_INIT</code>静态初始化, 并且不需要销毁. 在不被使用(借用)时, 我们甚至被允许移动它, 这使它成为被封装进Rust类型的绝佳候选.</p>
+<p>它通过<code>AcquireSRWLockExclusive()</code>, <code>TryAcquireSRWLockExclusive()</code>和<code>ReleaseSRWLockExclusive()</code>提供独占(写者)加锁和解锁, 并通过<code>AcquireSRWLockShared()</code>, <code>TryAcquireSRWLockShared()</code>和<code>ReleaseSRWLockShared()</code>提供共享(读者)加锁和解锁. 它常常被当作普通的互斥锁使用, 只要忽略那些共享(读者)加锁函数即可.</p>
+<p>SRW锁既不优先考虑写者也不优先考虑读者. 虽然不做保证, 但它会尽量在不降低性能的前提下按顺序服务所有加锁请求. 绝对不要在一个已经持有一个共享(读者)锁的线程上尝试获取第二个共享(读者)锁. 如果该操作被排在另一个线程的独占(写者)加锁操作之后, 而后者又因为第一个线程已经持有的第一个共享(读者)锁而被阻塞, 这样做可能会导致永久死锁.</p>
+<p>SRW锁是与条件变量一起被引入Windows API的. 与SRW锁类似, <code>CONDITION_VARIABLE</code>的大小只有一个指针, 可以用<code>CONDITION_VARIABLE_INIT</code>静态初始化, 并且不需要销毁. 只要它没有被使用(借用), 我们也同样被允许移动它.</p>
+<p>这个条件变量不仅可以通过<code>SleepConditionVariableSRW</code>与SRW锁一起使用, 还可以通过<code>SleepConditionVariableCS</code>与临界区一起使用.</p>
+<p>唤醒正在等待的线程要么通过<code>WakeConditionVariable</code>唤醒单个线程, 要么通过<code>WakeAllConditionVariable</code>唤醒所有正在等待的线程.</p>
+<blockquote>
+<p>注意: 最初, 标准库中使用的Windows SRW锁和条件变量被包装在一个<code>Box</code>中, 以避免移动这些对象. 直到我们在2020年提出请求, 微软才把可移动性的保证写进文档. 从那时起, 也就是从Rust 1.49开始, <code>std::sync::Mutex</code>, <code>std::sync::RwLock</code>和<code>std::sync::Condvar</code>在Windows Vista及更高版本上直接包装一个<code>SRWLOCK</code>或<code>CONDITION_VARIABLE</code>, 不进行任何内存分配.</p>
+</blockquote>
+<h3 id="基于地址的等待address-based-waiting"><a class="header" href="#基于地址的等待address-based-waiting">基于地址的等待(Address-Based Waiting)</a></h3>
+<p>Windows 8(以及Windows Server 2012)引入了一种新的, 更灵活的同步功能, 它与我们本章前面讨论的Linux <code>FUTEX_WAIT</code>和<code>FUTEX_WAKE</code>操作非常相似.</p>
+<p><code>WaitOnAddress</code>函数可以作用于8位, 16位, 32位或64位的原子变量. 它接受四个参数: 原子变量的地址, 一个保存期望值的变量的地址, 原子变量的大小(以字节为单位), 以及放弃之前最多等待的毫秒数(或者用<code>u32::MAX</code>表示无限超时).</p>
+<p>就像<code>FUTEX_WAIT</code>操作一样, 它会把原子变量的值与期望值进行比较, 如果匹配就进入睡眠, 等待一个对应的唤醒操作. 检查和睡眠这两个动作相对于唤醒操作是原子地发生的, 这意味着不会有任何唤醒信号在两者之间丢失.</p>
+<p>唤醒一个正在<code>WaitOnAddress</code>上等待的线程, 要么通过<code>WakeByAddressSingle</code>唤醒单个线程, 要么通过<code>WakeByAddressAll</code>唤醒所有正在等待的线程. 这两个函数只接受一个参数: 原子变量的地址, 也就是同样传给<code>WaitOnAddress</code>的那个地址.</p>
+<p>Windows API中的一些(但不是全部)同步原语就是用这些函数实现的. 更重要的是, 它们是构建我们自己的原语的绝佳积木, 我们将在第9章中这样做.</p>
+<h2 id="小结summary"><a class="header" href="#小结summary">小结(Summary)</a></h2>
+<ul>
+<li>系统调用是一次对操作系统内核的调用, 与常规的函数调用相比相对较慢.</li>
+<li>通常, 程序不直接发起系统调用, 而是通过操作系统的库(例如libc)来与内核交互. 在许多操作系统上, 这是与内核交互的唯一受支持方式.</li>
+<li>libc crate让Rust代码可以访问libc.</li>
+<li>在POSIX系统上, 为了符合POSIX标准, libc包含的内容比C标准所要求的多.</li>
+<li>POSIX标准包含pthreads, 这是一个带有诸如<code>pthread_mutex_t</code>这类并发原语的库.</li>
+<li>pthread类型是为C而不是为Rust设计的. 例如, 它们不可移动, 这可能是个问题.</li>
+<li>Linux有一个<code>futex</code>系统调用, 在一个<code>AtomicU32</code>上支持若干等待和唤醒操作. wait操作会验证原子变量的期望值, 这被用来避免错过通知.</li>
+<li>除了pthread之外, macOS还提供<code>os_unfair_lock</code>作为一种轻量级的加锁原语.</li>
+<li>Windows的重量级并发原语总是需要与内核交互, 但可以在进程之间传递, 并与标准的Windows等待函数一起使用.</li>
+<li>Windows的轻量级并发原语包括一个“瘦“读写锁(SRW锁)和一个条件变量. 它们很容易在Rust中封装, 因为它们是可以移动的.</li>
+<li>Windows也提供类似futex的基本功能, 通过<code>WaitOnAddress</code>和<code>WakeByAddress</code>.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="chapter-07.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="chapter-09.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="chapter-07.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="chapter-09.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+        <script>
+            window.playground_line_numbers = true;
+        </script>
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+        <script src="ace-2a3cd908.js"></script>
+        <script src="mode-rust-2c9d5c9a.js"></script>
+        <script src="editor-16ca416c.js"></script>
+        <script src="theme-dawn-4493f9c8.js"></script>
+        <script src="theme-tomorrow_night-9dbe62a9.js"></script>
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

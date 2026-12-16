@@ -1,0 +1,322 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>第10章-思路与灵感 - Rust Atomics and Locks 中文翻译</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+        <!-- MathJax -->
+        <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-d3ba3e7a.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-7d2eecf2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Rust Atomics and Locks 中文翻译</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/thinkgos/rust-atomics-and-locks" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="第10章-思路与灵感"><a class="header" href="#第10章-思路与灵感">第10章 思路与灵感</a></h1>
+<p>与并发相关的主题, 算法, 数据结构, 轶事以及其他可以成为本书一部分的候选章节是无穷无尽的. 不过, 我们已经来到了最后一章, 差不多该道别了, 希望你现在满怀对种种新可能的兴奋, 并且准备好把新知识和新技能用到实践中去.</p>
+<p>这最后一章的目的是为你的创作和未来的工作提供灵感, 向你展示一些你可以自行研究, 探索和继续构建的点子.</p>
+<h2 id="信号量semaphore"><a class="header" href="#信号量semaphore">信号量(Semaphore)</a></h2>
+<p>信号量(semaphore)实际上就是一个带有两种操作的计数器: signal(也称up或V)和wait(也称down或P). signal操作递增计数器, 但不超过某个最大值, 而wait操作则递减计数器. 如果计数器为零, wait操作就会阻塞, 等待一次与之匹配的signal操作, 从而保证计数器永远不会变成负数. 它是一个灵活的工具, 可以用来实现其他同步原语.</p>
+<p>信号量可以用一个作为计数器的<code>Mutex&lt;u32&gt;</code>加上一个供wait操作等待的<code>Condvar</code>来实现. 不过, 还有几种更高效的实现方式. 最值得一提的是, 在支持类futex操作(见第8章的“Futex“一节)的平台上, 它可以更高效地实现为单个<code>AtomicU32</code>(甚至<code>AtomicU8</code>).</p>
+<p>最大值为1的信号量有时被称为二元信号量(binary semaphore), 可以用作构建其他原语的积木. 例如, 把计数器初始化为1, 用wait操作加锁, 用signal操作解锁, 就可以把它当作互斥锁使用. 把计数器初始化为0, 它也可以用于发信号, 就像条件变量那样. 例如, <code>std::thread</code>中标准的<code>park()</code>和<code>unpark()</code>函数就可以实现为与线程关联的二元信号量上的wait和signal操作.</p>
+<blockquote>
+<p>注意: 可以看到, 互斥锁可以用信号量实现, 而信号量又可以用互斥锁(加条件变量)实现. 最好避免用基于互斥锁的信号量去实现基于信号量的互斥锁, 反之亦然.</p>
+</blockquote>
+<p>延伸阅读:</p>
+<ul>
+<li>关于信号量的维基百科条目</li>
+<li>斯坦福大学关于信号量的课程讲义</li>
+</ul>
+<h2 id="rcu"><a class="header" href="#rcu">RCU</a></h2>
+<p>如果你想允许多个线程(大部分时候)读取并(偶尔)修改某些数据, 可以使用<code>RwLock</code>. 当这些数据只是一个整数时, 你可以用一个原子变量(比如<code>AtomicU32</code>)来避免加锁, 这样更高效. 然而, 对于更大的数据块, 比如一个包含许多字段的结构体, 并没有哪种现成的原子类型能对整个对象做无锁原子操作.</p>
+<p>就像计算机科学中的其他所有问题一样, 这个问题可以通过增加一层间接性来解决. 你可以用一个原子变量来存放指向该结构体的指针, 而不是直接存放结构体本身. 这仍然不能让你原子地修改整个结构体, 但它确实允许你原子地替换整个结构体, 这几乎同样好.</p>
+<p>这种模式通常被称为RCU, 它代表“read, copy, update“, 也就是替换数据所需的几个步骤. 读取指针之后, 可以把结构体复制到一个新的分配中, 在其中修改时不必担心其他线程. 准备好之后, 可以用比较并交换操作(见第2章的“比较并交换操作“一节)更新那个原子指针, 只有当其他线程在这期间没有替换过数据时, 该操作才会成功.</p>
+<p>RCU模式最有意思的部分是最后一步, 这一步在缩写里没有对应的字母: 释放旧数据. 更新成功之后, 如果其他线程在更新之前读取了指针, 它们可能仍在读取旧的副本. 你必须等所有这些线程都完成之后, 才能释放旧副本.</p>
+<p>解决这个问题有很多办法, 包括引用计数(像<code>Arc</code>那样), 泄漏内存(干脆无视这个问题), 垃圾回收, 危险指针(hazard pointer, 一种让线程告诉其他线程自己当前正在使用哪些指针的方法), 以及静默状态跟踪(quiescent state tracking, 等待每个线程到达一个确定不再使用任何指针的点). 最后一种在某些条件下可以极其高效.</p>
+<p>Linux内核中的许多数据结构都是基于RCU的, 关于它们实现细节的有趣演讲和文章很多, 能带来大量灵感.</p>
+<p>延伸阅读:</p>
+<ul>
+<li>关于read-copy-update模式的维基百科条目</li>
+<li>LWN文章“What is RCU, Fundamentally?“</li>
+</ul>
+<h2 id="无锁链表lock-free-linked-list"><a class="header" href="#无锁链表lock-free-linked-list">无锁链表(Lock-Free Linked List)</a></h2>
+<p>在基本RCU模式的基础上, 你可以给结构体再加一个原子指针指向下一个元素, 把它变成链表. 这样线程就可以原子地在该链表上添加或删除元素, 而不必在每次更新时复制整个链表.</p>
+<p>要在链表开头插入新元素, 你只需分配该元素并让它的指针指向链表中的第一个元素, 然后原子地更新起始指针, 让它指向你新分配的元素.</p>
+<p>类似地, 删除一个元素可以通过原子地把指向它的指针改为指向它后面的元素来完成. 不过, 当涉及多个写者时, 必须小心处理对相邻元素的并发插入或删除操作. 否则, 你可能会误删一个并发新插入的元素, 或者撤销掉对一个已被并发删除的元素的删除.</p>
+<blockquote>
+<p>注意: 为了保持简单, 你可以用一把普通互斥锁来避免并发修改. 这样读取仍然是无锁操作, 但你不用操心处理并发修改.</p>
+</blockquote>
+<p>把元素从链表上摘下之后, 你会遇到和前面一样的问题: 等待直到可以释放它(或以其他方式取得所有权). 我们针对基本RCU模式讨论过的那些解决方案在这里同样适用.</p>
+<p>总的来说, 基于原子指针上的比较并交换操作, 你可以构建各种各样精巧的无锁数据结构, 但你始终需要一个好的策略来释放这些分配, 或以其他方式收回它们的所有权.</p>
+<p>延伸阅读:</p>
+<ul>
+<li>关于非阻塞链表的维基百科条目</li>
+<li>LWN文章“Using RCU for Linked Lists–A Case Study“</li>
+</ul>
+<h2 id="基于队列的锁queue-based-locks"><a class="header" href="#基于队列的锁queue-based-locks">基于队列的锁(Queue-Based Locks)</a></h2>
+<p>对于大多数标准的加锁原语, 操作系统内核会跟踪阻塞在其上的线程, 并负责在被要求时挑选一个线程唤醒. 一个有意思的替代方案是手动维护等待线程的队列, 以此实现互斥锁(或其他加锁原语).</p>
+<p>这样的互斥锁可以实现为单个<code>AtomicPtr</code>, 让它指向(一组)等待中的线程.</p>
+<p>这个列表中的每个元素都需要包含某种能用来唤醒对应线程的东西, 比如一个<code>std::thread::Thread</code>对象. 原子指针中一些未使用的位可以用来存储互斥锁自身的状态, 以及管理队列状态所需的一切.</p>
+<p>这里有很多变体. 队列可以由它自己的锁位保护, 也可以实现为一个(部分)无锁结构. 元素不必分配在堆上, 也可以是等待线程的局部变量. 队列可以是双向链表, 不仅有指向下一个元素的指针, 还有指向前一个元素的指针. 第一个元素还可以包含一个指向最后一个元素的指针, 以便高效地在尾部追加元素.</p>
+<p>这种模式允许只借助某种能阻塞和唤醒单个线程的东西(比如线程停放)来实现高效的加锁原语. Windows的SRW锁(见第8章的“瘦读写锁“一节)就是用这种模式实现的.</p>
+<p>延伸阅读:</p>
+<ul>
+<li>关于Windows SRW锁实现细节的笔记</li>
+<li>一个基于队列的锁的Rust实现</li>
+</ul>
+<h2 id="基于停泊场的锁parking-lot-based-locks"><a class="header" href="#基于停泊场的锁parking-lot-based-locks">基于停泊场的锁(Parking Lot-Based Locks)</a></h2>
+<p>要做出一个尽可能小且高效的互斥锁, 你可以在基于队列的锁这一思路的基础上, 把队列移入一个全局数据结构, 只在互斥锁自身内部保留一两个位. 这样一来, 互斥锁只需要一个字节. 你甚至可以把这一个字节放进指针的某些未使用位里, 从而以几乎零额外开销实现非常细粒度的加锁.</p>
+<p>这个全局数据结构可以是一个<code>HashMap</code>, 把内存地址映射到在该地址上的互斥锁上等待的线程队列. 这个全局数据结构常被称为停泊场(parking lot), 因为它是被停放的线程的集合.</p>
+<p>这种模式可以推广: 不仅为互斥锁跟踪队列, 也可以为条件变量和其他原语跟踪队列. 通过为任意原子变量跟踪一个队列, 这实际上就在不原生支持类futex功能的平台上提供了实现这类功能的方法.</p>
+<p>这种模式最著名的是2015年在WebKit中的实现, 当时它被用于锁定JavaScript对象. 它的实现启发了其他实现, 比如流行的Rust crate <code>parking_lot</code>.</p>
+<p>延伸阅读:</p>
+<ul>
+<li>WebKit博客文章“Locking in WebKit“</li>
+<li><code>parking_lot</code> crate的文档</li>
+</ul>
+<h2 id="序列锁sequence-lock"><a class="header" href="#序列锁sequence-lock">序列锁(Sequence Lock)</a></h2>
+<p>序列锁(sequence lock)是解决不使用传统(阻塞)锁而原子地更新(较大)数据这一问题的另一种方案. 它使用一个原子计数器, 在数据正在被更新时该计数器为奇数, 在数据可供读取时为偶数.</p>
+<p>写线程必须在修改数据之前把计数器从偶数递增为奇数, 之后还必须再次递增计数器, 让它停在一个(不同的)偶数值上.</p>
+<p>任何读线程都可以在任何时刻以非阻塞的方式读取数据: 在读取前后各读一次计数器即可. 如果计数器的两次取值相等且为偶数, 说明没有并发修改, 也就是说你读到了数据的一个有效副本. 否则, 你读到的数据可能正被并发修改, 这种情况下你只需重试即可.</p>
+<p>这是一个把数据提供给其他线程的好模式, 读线程不可能阻塞写线程. 它常用于操作系统内核和许多嵌入式系统. 由于读者只需要对内存的读访问, 且不涉及指针, 这可以成为在进程之间共享的内存中安全使用的一种绝佳数据结构, 而不需要信任读者. 例如, Linux内核就用这种模式, 通过给进程提供对(共享)内存的只读访问, 极其高效地向它们提供时间戳.</p>
+<p>一个有意思的问题是, 这如何融入内存模型. 对同一数据进行并发的非原子读写会导致未定义行为, 即使读到的数据被忽略也是如此. 这意味着, 严格来说, 读取和写入数据都应当只使用原子操作, 尽管整个读或写不必是单个原子操作.</p>
+<p>延伸阅读:</p>
+<ul>
+<li>关于Linux的seqlock的维基百科条目</li>
+<li>Rust RFC 3301, AtomicPerByte</li>
+<li><code>seqlock</code> crate的文档</li>
+</ul>
+<h2 id="教学素材teaching-materials"><a class="header" href="#教学素材teaching-materials">教学素材(Teaching Materials)</a></h2>
+<p>花上许多个小时–甚至许多年–去发明新的并发数据结构, 并为它们设计符合人体工程学的Rust实现, 会是极大的乐趣. 如果你还想用自己在Rust, 原子操作, 锁, 并发数据结构和并发方面的知识做点别的事, 那么创作新的教学素材, 与他人分享你的知识, 也会非常有成就感.</p>
+<p>面向这些主题初学者的, 易于上手的资料非常缺乏. Rust在让系统编程对所有人更易上手方面发挥了重要作用, 但许多程序员仍然对底层并发望而却步. 原子操作常被视为某种神秘的主题, 最好留给极少数专家去研究, 这很可惜.</p>
+<p>我希望本书能带来一些显著的改变, 但关于Rust并发的书籍, 博客帖子, 文章, 视频课程, 会议演讲和其他素材还有很大的发展空间.</p>
+<p>~</p>
+<p>我很期待看到你的创作.</p>
+<p>祝你好运. ♥</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="chapter-09.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="chapter-09.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+        <script>
+            window.playground_line_numbers = true;
+        </script>
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+        <script src="ace-2a3cd908.js"></script>
+        <script src="mode-rust-2c9d5c9a.js"></script>
+        <script src="editor-16ca416c.js"></script>
+        <script src="theme-dawn-4493f9c8.js"></script>
+        <script src="theme-tomorrow_night-9dbe62a9.js"></script>
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

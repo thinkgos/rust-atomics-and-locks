@@ -1,0 +1,483 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>第4章-构建我们自己的自旋锁 - Rust Atomics and Locks 中文翻译</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+        <!-- MathJax -->
+        <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-d3ba3e7a.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-7d2eecf2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Rust Atomics and Locks 中文翻译</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/thinkgos/rust-atomics-and-locks" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="第4章-构建我们自己的自旋锁"><a class="header" href="#第4章-构建我们自己的自旋锁">第4章 构建我们自己的自旋锁</a></h1>
+<p>锁住一个普通的互斥锁(见第1章的“加锁: 互斥锁与读写锁“一节)时, 如果该互斥锁已经被锁住, 你的线程就会进入睡眠. 这样在等待锁被释放的过程中就不会浪费资源. 如果一把锁每次只会被持有极短的时间, 而且锁住它的线程可以在不同的处理器核心上并行运行, 那么让这些线程反复尝试加锁而不真正进入睡眠可能会更好.</p>
+<p>自旋锁(spin lock)就是这样一种互斥锁. 尝试锁住一个已经被锁住的互斥锁会导致忙循环(busy-looping), 也就是自旋(spinning): 一遍又一遍地反复尝试, 直到最终成功. 这会浪费处理器周期, 但有时能带来更低的加锁延迟.</p>
+<blockquote>
+<p>注意: 许多真实世界中的互斥锁实现(包括某些平台上的<code>std::sync::Mutex</code>)在请求操作系统让线程睡眠之前, 会短暂地表现得像自旋锁. 这是试图兼得两种方式之长, 不过这种行为是否有益完全取决于具体的使用场景.</p>
+</blockquote>
+<p>在本章中, 我们将构建自己的<code>SpinLock</code>类型, 运用我们在第2章和第3章中学到的知识, 并看看如何利用Rust的类型系统为<code>SpinLock</code>的使用者提供一个安全且有用的接口.</p>
+<h2 id="最小实现a-minimal-implementation"><a class="header" href="#最小实现a-minimal-implementation">最小实现(A Minimal Implementation)</a></h2>
+<p>让我们从头实现这样一个自旋锁. 最精简的版本非常简单, 如下所示:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct SpinLock {
+    locked: AtomicBool,
+}
+<span class="boring">}</span></code></pre>
+<p>我们只需要一个布尔值来表明它是否被锁住. 我们使用原子布尔值, 因为我们希望不止一个线程能够同时与它交互.</p>
+<p>接下来我们只需要一个构造函数, 以及<code>lock</code>和<code>unlock</code>方法:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl SpinLock {
+    pub const fn new() -&gt; Self {
+        Self { locked: AtomicBool::new(false) }
+    }
+
+    pub fn lock(&amp;self) {
+        while self.locked.swap(true, Acquire) {
+            std::hint::spin_loop();
+        }
+    }
+
+    pub fn unlock(&amp;self) {
+        self.locked.store(false, Release);
+    }
+}
+<span class="boring">}</span></code></pre>
+<p><code>locked</code>布尔值初始为<code>false</code>, <code>lock</code>把它交换成<code>true</code>, 如果它本来就是<code>true</code>就继续尝试, 而<code>unlock</code>方法只是把它重新设为<code>false</code>.</p>
+<blockquote>
+<p>注意: 除了使用交换操作, 我们也可以使用比较并交换操作, 以原子方式检查该布尔值是否为<code>false</code>, 如果是就把它设为<code>true</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>self.locked.compare_exchange_weak(
+    false, true, Acquire, Relaxed).is_ok()
+<span class="boring">}</span></code></pre>
+<p>这样写有点啰嗦, 但取决于你的口味, 它可能更容易理解, 因为它更清晰地表达了“操作可能失败也可能成功“这一概念. 不过它也可能产生略有不同的指令, 我们将在第7章看到这一点.</p>
+</blockquote>
+<p>在<code>while</code>循环中, 我们使用了自旋循环提示(spin loop hint), 它告诉处理器我们正在自旋等待某些东西发生变化. 在大多数主流平台上, 这个提示会变成一条特殊指令, 让处理器核心针对这种情况优化自己的行为. 例如, 它可能暂时降低速度, 或者优先处理其他有用的事情. 不过, 与<code>thread::sleep</code>或<code>thread::park</code>这类阻塞操作不同, 自旋循环提示不会导致操作系统被调用, 从而让你的线程睡眠并把机会让给另一个线程.</p>
+<blockquote>
+<p>注意: 一般来说, 在自旋循环中加入这样一个提示是个好主意. 视情况而定, 在再次尝试访问原子变量之前把这个提示执行多次甚至可能更好. 如果你在意最后几纳秒的性能, 想找出最优策略, 就必须针对你的具体使用场景做基准测试. 不幸的是, 这类基准测试的结论可能高度依赖硬件, 我们将在第7章看到这一点.</p>
+</blockquote>
+<p>我们使用释放与获取内存排序(release and acquire ordering)来确保每一次<code>unlock()</code>调用都与随后的<code>lock()</code>调用建立起先行发生关系. 换句话说, 确保在锁住它之后, 我们可以放心地假定上一次它被锁住期间发生的事情都已经发生了. 这是释放与获取排序最经典的用例: 获取和释放一把锁.</p>
+<p>图 4-1 展示了一种情况: 我们的<code>SpinLock</code>被用来保护对某些共享数据的访问, 两个线程同时尝试获取这把锁. 注意第一个线程上的<code>unlock</code>操作如何与第二个线程上的<code>lock</code>操作构成先行发生关系, 从而确保这两个线程无法并发地访问该数据.</p>
+<p>图 4-1. 两个线程使用我们的<code>SpinLock</code>保护对某些共享数据的访问时, 它们之间的先行发生关系</p>
+<h2 id="不安全的自旋锁an-unsafe-spin-lock"><a class="header" href="#不安全的自旋锁an-unsafe-spin-lock">不安全的自旋锁(An Unsafe Spin Lock)</a></h2>
+<p>我们上面的<code>SpinLock</code>类型拥有完全安全的接口, 因为就其本身而言, 即使被误用也不会造成任何未定义行为. 不过在大多数使用场景中, 它会被用来保护对某个共享变量的修改, 这意味着使用者仍然不得不编写<code>unsafe</code>的, 未经检查的代码.</p>
+<p>为了提供更方便的接口, 我们可以修改<code>lock</code>方法, 让它返回一个指向该锁所保护数据的独占引用(<code>&amp;mut T</code>), 因为在大多数使用场景中, 正是加锁操作保证了可以安全地假定拥有独占访问权.</p>
+<p>为了做到这一点, 我们必须把这个类型改为对其所保护的数据类型泛型, 并增加一个字段来存放该数据. 由于即使自旋锁本身是共享的, 这份数据也可以被修改(或被独占访问), 我们需要使用内部可变性(见第1章的“内部可变性“一节), 为此我们会使用<code>UnsafeCell</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use std::cell::UnsafeCell;
+
+pub struct SpinLock&lt;T&gt; {
+    locked: AtomicBool,
+    value: UnsafeCell&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>出于谨慎, <code>UnsafeCell</code>没有实现<code>Sync</code>, 这意味着我们的类型现在不能再在线程之间共享了, 这使得它相当没用. 为了解决这个问题, 我们需要向编译器承诺: 我们的类型在线程之间共享确实是安全的. 不过, 由于这把锁可以被用来把类型<code>T</code>的值从一个线程发送到另一个线程, 我们必须把这个承诺限制在可以安全地在线程之间发送的类型上. 于是, 我们(不安全地)为所有实现了<code>Send</code>的<code>T</code>实现<code>SpinLock&lt;T&gt;</code>的<code>Sync</code>, 像这样:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>unsafe impl&lt;T&gt; Sync for SpinLock&lt;T&gt; where T: Send {}
+<span class="boring">}</span></code></pre>
+<p>注意我们不需要要求<code>T</code>是<code>Sync</code>, 因为我们的<code>SpinLock&lt;T&gt;</code>一次只允许一个线程访问它所保护的<code>T</code>. 只有当我们想让多个线程同时访问时(就像读写锁对读者所做的那样), 才需要额外要求<code>T: Sync</code>.</p>
+<p>接下来, 我们的<code>new</code>函数现在需要接收一个类型为<code>T</code>的值来初始化那个<code>UnsafeCell</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; SpinLock&lt;T&gt; {
+    pub const fn new(value: T) -&gt; Self {
+        Self {
+            locked: AtomicBool::new(false),
+            value: UnsafeCell::new(value),
+        }
+    }
+
+    …
+}
+<span class="boring">}</span></code></pre>
+<p>然后就到了有趣的部分: <code>lock</code>和<code>unlock</code>. 我们做这一切的目的, 是能够从<code>lock()</code>返回一个<code>&amp;mut T</code>, 这样使用者在使用我们的锁保护他们的数据时就不必编写<code>unsafe</code>的, 未经检查的代码. 这意味着我们现在必须在自己的<code>lock</code>实现内部使用<code>unsafe</code>代码. <code>UnsafeCell</code>可以通过它的<code>get()</code>方法给我们一个指向其内容的裸指针(<code>*mut T</code>), 我们可以在<code>unsafe</code>块中把它转换成引用, 如下所示:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn lock(&amp;self) -&gt; &amp;mut T {
+    while self.locked.swap(true, Acquire) {
+        std::hint::spin_loop();
+    }
+    unsafe { &amp;mut *self.value.get() }
+}
+<span class="boring">}</span></code></pre>
+<p>由于<code>lock</code>的函数签名在输入和输出中都包含引用, <code>&amp;self</code>和<code>&amp;mut T</code>的生命周期被省略了, 并被假定为相同. (参见Rust Book的“Chapter 10: Generic Types, Traits, and Lifetimes“中的“Lifetime Elision“一节.) 我们可以通过手动写出来让生命周期变得显式, 像这样:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn lock&lt;'a&gt;(&amp;'a self) -&gt; &amp;'a mut T { … }
+<span class="boring">}</span></code></pre>
+<p>这清楚地表明返回的引用的生命周期与<code>&amp;self</code>的生命周期相同. 这意味着我们声称这个返回的引用在锁本身存在期间一直有效.</p>
+<p>如果我们假装<code>unlock()</code>不存在, 这将会是一个完全安全且健全的接口. <code>SpinLock</code>可以被锁住, 得到一个<code>&amp;mut T</code>, 然后它就再也不能被锁住了, 这保证了该独占引用确实是独占的.</p>
+<p>然而, 如果我们试图把<code>unlock()</code>方法加回来, 我们就需要一种方法来限制返回的引用的生命周期, 让它持续到下一次调用<code>unlock()</code>为止. 如果编译器懂英语, 也许下面这样能行:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn lock&lt;'a&gt;(&amp;self) -&gt; &amp;'a mut T
+where
+    'a ends at the next call to unlock() on self,
+    even if that's done by another thread.
+    Oh, and it also ends when self is dropped, of course.
+    (Thanks!)
+{ … }
+<span class="boring">}</span></code></pre>
+<p>不幸的是, 这不是合法的Rust. 与其试图向编译器解释这一限制, 我们不如向使用者解释. 为了把责任转移给使用者, 我们把<code>unlock</code>函数标记为<code>unsafe</code>, 并给他们留一条注释, 说明他们需要做什么才能保持健全:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// 安全性: 来自lock()的&amp;mut T必须已经不存在了!
+/// (也不能作弊, 继续保留指向那个T的字段的引用!)
+pub unsafe fn unlock(&amp;self) {
+    self.locked.store(false, Release);
+}
+<span class="boring">}</span></code></pre>
+<h2 id="使用锁守卫的安全接口a-safe-interface-using-a-lock-guard"><a class="header" href="#使用锁守卫的安全接口a-safe-interface-using-a-lock-guard">使用锁守卫的安全接口(A Safe Interface Using a Lock Guard)</a></h2>
+<p>为了能够提供完全安全的接口, 我们需要把解锁操作绑定到<code>&amp;mut T</code>的结束上. 我们可以通过把该引用包装进我们自己的类型来做到这一点: 这个类型的行为像引用, 同时还实现了<code>Drop</code> trait, 在它被<code>drop</code>时做些事情.</p>
+<p>这样的类型通常被称为守卫(guard), 因为它实际上守护着锁的状态, 并对该状态负责, 直到它被<code>drop</code>.</p>
+<p>我们的<code>Guard</code>类型将只包含一个指向<code>SpinLock</code>的引用, 这样它既能访问其<code>UnsafeCell</code>, 又能在稍后重置<code>AtomicBool</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Guard&lt;T&gt; {
+    lock: &amp;SpinLock&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>然而, 如果我们尝试编译它, 编译器会告诉我们:</p>
+<pre><code class="language-text">error[E0106]: missing lifetime specifier
+  --&gt; src/lib.rs
+   |
+   |         lock: &amp;SpinLock&lt;T&gt;,
+   |               ^ expected named lifetime parameter
+   |
+help: consider introducing a named lifetime parameter
+   |
+   ~     pub struct Guard&lt;'a, T&gt; {
+   |                      ^^^
+   ~         lock: &amp;'a SpinLock&lt;T&gt;,
+   |                ^^
+   |
+</code></pre>
+<p>显然, 这里不是可以省略生命周期的地方. 我们必须像编译器建议的那样, 明确地表明该引用具有有限的生命周期:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Guard&lt;'a, T&gt; {
+    lock: &amp;'a SpinLock&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>这保证了<code>Guard</code>的生命周期不会超过<code>SpinLock</code>.</p>
+<p>接下来, 我们修改<code>SpinLock</code>上的<code>lock</code>方法, 让它返回一个<code>Guard</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn lock(&amp;self) -&gt; Guard&lt;T&gt; {
+    while self.locked.swap(true, Acquire) {
+        std::hint::spin_loop();
+    }
+    Guard { lock: self }
+}
+<span class="boring">}</span></code></pre>
+<p>我们的<code>Guard</code>类型没有构造函数, 而且它的字段是私有的, 所以这是使用者获得<code>Guard</code>的唯一途径. 因此, 我们可以安全地假定: 只要存在一个<code>Guard</code>, 就意味着<code>SpinLock</code>已经被锁住了.</p>
+<p>为了让<code>Guard&lt;T&gt;</code>表现得像一个(独占)引用, 透明地提供对<code>T</code>的访问, 我们必须如下实现特殊的<code>Deref</code>和<code>DerefMut</code> trait:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use std::ops::{Deref, DerefMut};
+
+impl&lt;T&gt; Deref for Guard&lt;'_, T&gt; {
+    type Target = T;
+    fn deref(&amp;self) -&gt; &amp;T {
+        // 安全性: 这个Guard的存在本身
+        // 就保证了我们已经以独占方式锁住了这把锁.
+        unsafe { &amp;*self.lock.value.get() }
+    }
+}
+
+impl&lt;T&gt; DerefMut for Guard&lt;'_, T&gt; {
+    fn deref_mut(&amp;mut self) -&gt; &amp;mut T {
+        // 安全性: 这个Guard的存在本身
+        // 就保证了我们已经以独占方式锁住了这把锁.
+        unsafe { &amp;mut *self.lock.value.get() }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>作为最后一步, 我们为<code>Guard</code>实现<code>Drop</code>, 这样就能完全去掉那个不安全的<code>unlock</code>方法:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for Guard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        self.lock.locked.store(false, Release);
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>就这样, 借助<code>Drop</code>和Rust类型系统的魔力, 我们给自己的<code>SpinLock</code>类型提供了一个完全安全(而且有用)的接口.</p>
+<p>让我们试一试:</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    let x = SpinLock::new(Vec::new());
+    thread::scope(|s| {
+        s.spawn(|| x.lock().push(1));
+        s.spawn(|| {
+            let mut g = x.lock();
+            g.push(2);
+            g.push(2);
+        });
+    });
+    let g = x.lock();
+    assert!(g.as_slice() == [1, 2, 2] || g.as_slice() == [2, 2, 1]);
+}</code></pre>
+<p>上面的程序展示了我们的<code>SpinLock</code>用起来有多简单. 多亏了<code>Deref</code>和<code>DerefMut</code>, 我们可以直接在守卫上调用<code>Vec::push</code>方法. 也多亏了<code>Drop</code>, 我们不必操心解锁.</p>
+<p>显式解锁也是可以的, 只要调用<code>drop(g)</code>来<code>drop</code>守卫即可. 如果你过早地尝试解锁, 就会通过一个编译器错误看到守卫在履行职责. 例如, 如果你在两行<code>push(2)</code>之间插入<code>drop(g);</code>, 第二个<code>push</code>将无法通过编译, 因为此时你已经<code>drop</code>了<code>g</code>:</p>
+<pre><code class="language-text">error[E0382]: borrow of moved value: `g`
+  --&gt; src/lib.rs
+   |
+   |     drop(g);
+   |          - value moved here
+   |     g.push(2);
+   |     ^^^^^^^^^ value borrowed here after move
+</code></pre>
+<p>多亏了Rust的类型系统, 我们可以放心, 像这样的错误在我们运行程序之前就会被捕获.</p>
+<h2 id="小结summary"><a class="header" href="#小结summary">小结(Summary)</a></h2>
+<ul>
+<li>自旋锁是一种在等待时忙循环(也就是自旋)的互斥锁.</li>
+<li>自旋可以降低延迟, 但也可能浪费时钟周期并降低性能.</li>
+<li>自旋循环提示<code>std::hint::spin_loop()</code>可以用来告知处理器这是一个自旋循环, 这可能提高其效率.</li>
+<li><code>SpinLock&lt;T&gt;</code>只需要一个<code>AtomicBool</code>和一个<code>UnsafeCell&lt;T&gt;</code>就能实现, 后者是内部可变性所必需的(见第1章的“内部可变性“一节).</li>
+<li><code>unlock</code>和<code>lock</code>操作之间的先行发生关系是防止数据竞争所必需的, 否则会导致未定义行为.</li>
+<li>释放与获取内存排序非常适合这个用例.</li>
+<li>当为了避免未定义行为而做出未经检查的假设时, 可以通过把函数标记为<code>unsafe</code>来把责任转移给调用者.</li>
+<li><code>Deref</code>和<code>DerefMut</code> trait可以用来让一个类型表现得像引用, 透明地提供对另一个对象的访问.</li>
+<li><code>Drop</code> trait可以用来在对象被<code>drop</code>时做些什么, 比如当它离开作用域时, 或者当它被传给<code>drop()</code>时.</li>
+<li>锁守卫是一种有用的设计模式: 用一个特殊的类型来表示对一把已锁定的锁的(安全)访问. 这样的类型通常借助<code>Deref</code> trait表现得类似引用, 并通过<code>Drop</code> trait实现自动解锁.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="chapter-03.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="chapter-05.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="chapter-03.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="chapter-05.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+        <script>
+            window.playground_line_numbers = true;
+        </script>
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+        <script src="ace-2a3cd908.js"></script>
+        <script src="mode-rust-2c9d5c9a.js"></script>
+        <script src="editor-16ca416c.js"></script>
+        <script src="theme-dawn-4493f9c8.js"></script>
+        <script src="theme-tomorrow_night-9dbe62a9.js"></script>
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

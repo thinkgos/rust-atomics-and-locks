@@ -1,0 +1,864 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>第5章-构建我们自己的通道 - Rust Atomics and Locks 中文翻译</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+        <!-- MathJax -->
+        <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-d3ba3e7a.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-7d2eecf2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Rust Atomics and Locks 中文翻译</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/thinkgos/rust-atomics-and-locks" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="第5章-构建我们自己的通道"><a class="header" href="#第5章-构建我们自己的通道">第5章 构建我们自己的通道</a></h1>
+<p>通道可用于在线程之间发送数据, 并且有许多变体. 有些通道只能在恰好一个发送者和一个接收者之间使用, 而另一些可以从任意数量的线程发送, 甚至允许多个接收者. 有些通道是阻塞的(blocking), 这意味着接收(有时还包括发送)是一个阻塞操作, 会让你的线程睡眠, 直到该操作可以完成. 有些通道针对吞吐量(throughput)做了优化, 而另一些则针对低延迟(latency)做了优化. 变体无穷无尽, 也没有一种放之四海而皆准的版本能适合所有使用场景.</p>
+<p>在本章中, 我们将实现几个相对简单的通道, 这不仅是为了探索原子操作的更多应用, 也是为了更多地了解如何把我们的需求和假设表达在Rust的类型系统中.</p>
+<h2 id="基于互斥锁的简单通道a-simple-mutex-based-channel"><a class="header" href="#基于互斥锁的简单通道a-simple-mutex-based-channel">基于互斥锁的简单通道(A Simple Mutex-Based Channel)</a></h2>
+<p>一个基本的通道实现并不需要任何关于原子操作的知识. 我们可以取一个<code>VecDeque</code>, 它基本上就是一个允许在两端高效地添加和删除元素的<code>Vec</code>, 并用一个<code>Mutex</code>保护它, 以允许多个线程访问它. 然后我们把<code>VecDeque</code>当作一个数据队列来用, 这些数据通常被称为消息(message), 它们已经被发送但尚未被接收. 任何想要发送消息的线程都可以简单地把它添加到队列的尾部, 而任何想要接收消息的线程只需要从队列的头部取出一个即可.</p>
+<p>还差一样东西, 用来让接收操作变成阻塞的: 一个<code>Condvar</code>(见第1章的“条件变量“), 用于通知正在等待的接收者有一条新消息.</p>
+<p>这样的实现可以非常短, 也相对直观, 如下所示:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Channel&lt;T&gt; {
+    queue: Mutex&lt;VecDeque&lt;T&gt;&gt;,
+    item_ready: Condvar,
+}
+
+impl&lt;T&gt; Channel&lt;T&gt; {
+    pub fn new() -&gt; Self {
+        Self {
+            queue: Mutex::new(VecDeque::new()),
+            item_ready: Condvar::new(),
+        }
+    }
+
+    pub fn send(&amp;self, message: T) {
+        self.queue.lock().unwrap().push_back(message);
+        self.item_ready.notify_one();
+    }
+
+    pub fn receive(&amp;self) -&gt; T {
+        let mut b = self.queue.lock().unwrap();
+        loop {
+            if let Some(message) = b.pop_front() {
+                return message;
+            }
+            b = self.item_ready.wait(b).unwrap();
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>注意, 我们不必使用任何原子操作或<code>unsafe</code>代码, 也不必考虑<code>Send</code>或<code>Sync</code> trait. 编译器理解<code>Mutex</code>的接口以及该类型所提供的保证, 并且会隐式地理解: 如果<code>Mutex&lt;T&gt;</code>和<code>Condvar</code>都能在线程之间安全地共享, 那么我们的<code>Channel&lt;T&gt;</code>也可以.</p>
+<p>我们的<code>send</code>函数锁住互斥锁, 把新消息压入队列的尾部, 并在解锁队列之后, 借助条件变量直接通知一个可能正在等待的接收者.</p>
+<p><code>receive</code>函数同样锁住互斥锁, 从队列的头部弹出下一条消息, 但如果还没有可用的消息, 它就会使用条件变量来等待.</p>
+<blockquote>
+<p>注意: 请记住, <code>Condvar::wait</code>方法在等待时会解锁<code>Mutex</code>, 并在返回之前重新锁住它. 所以, 我们的<code>receive</code>函数在等待期间并不会一直持有互斥锁.</p>
+</blockquote>
+<p>虽然这个通道在使用上非常灵活, 因为它允许任意数量的发送和接收线程, 但在许多情况下, 它的实现远非最优. 即使有大量消息已经准备好被接收, 任何一次发送或接收操作都会短暂地阻塞其他所有发送或接收操作, 因为它们都必须锁住同一个互斥锁. 如果<code>VecDeque::push</code>需要扩容<code>VecDeque</code>的容量, 那么所有发送和接收线程都必须等待那一个线程完成重新分配, 这在某些情况下可能是无法接受的.</p>
+<p>另一个可能不受欢迎的特性是, 这个通道的队列可能会无界增长. 没有什么能阻止发送者以高于接收者处理速度的速率持续发送新消息.</p>
+<h2 id="不安全的一次性通道an-unsafe-one-shot-channel"><a class="header" href="#不安全的一次性通道an-unsafe-one-shot-channel">不安全的一次性通道(An Unsafe One-Shot Channel)</a></h2>
+<p>通道的使用场景几乎无穷无尽. 不过, 在本章剩下的部分中, 我们将聚焦于一类特定的使用场景: 从一个线程向另一个线程发送恰好一条消息. 为这种使用场景设计的通道通常被称为一次性通道(one-shot channel).</p>
+<p>我们可以拿上面那个基于<code>Mutex&lt;VecDeque&gt;</code>的实现, 把<code>VecDeque</code>换成一个<code>Option</code>, 从而有效地把队列的容量缩减为恰好一条消息. 这样可以避免内存分配, 但仍然会有一些与使用<code>Mutex</code>相同的缺点. 我们可以用原子操作从头构建自己的一次性通道来避免这些问题.</p>
+<p>首先, 让我们构建一个一次性通道的最小实现, 而不在其接口上花太多心思. 在本章后面, 我们将探索改进其接口的方法, 以及如何与Rust的类型系统配合, 为通道的使用者提供愉快的体验.</p>
+<p>我们起步所需的工具基本上与我们在<code>SpinLock&lt;T&gt;</code>(来自第4章)中使用的相同: 一个<code>UnsafeCell</code>用于存储, 以及一个<code>AtomicBool</code>用于指示其状态. 在这个例子中, 我们用这个原子布尔值来指示消息是否已经可以被消费.</p>
+<p>在消息被发送之前, 通道是“空的“, 还不包含任何类型为<code>T</code>的消息. 我们可以在单元格里使用<code>Option&lt;T&gt;</code>来表示<code>T</code>的缺席. 不过, 那可能会浪费宝贵的内存空间, 因为我们的原子布尔值已经告诉我们是否有消息了. 取而代之, 我们可以使用<code>std::mem::MaybeUninit&lt;T&gt;</code>, 它本质上是<code>Option&lt;T&gt;</code>的一个最基础的<code>unsafe</code>版本: 它要求使用者手动跟踪它是否已经初始化, 并且几乎它的整个接口都是<code>unsafe</code>的, 因为它无法执行自己的检查.</p>
+<p>把这一切放在一起, 我们用下面这个结构体定义开始第一次尝试:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use std::mem::MaybeUninit;
+
+pub struct Channel&lt;T&gt; {
+    message: UnsafeCell&lt;MaybeUninit&lt;T&gt;&gt;,
+    ready: AtomicBool,
+}
+<span class="boring">}</span></code></pre>
+<p>就像我们的<code>SpinLock&lt;T&gt;</code>一样, 我们需要告诉编译器, 我们的通道在线程之间共享是安全的, 或者至少只要<code>T</code>是<code>Send</code>就是安全的:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>unsafe impl&lt;T&gt; Sync for Channel&lt;T&gt; where T: Send {}
+<span class="boring">}</span></code></pre>
+<p>一个新的通道是空的, <code>ready</code>被设为<code>false</code>, 而<code>message</code>保持未初始化:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Channel&lt;T&gt; {
+    pub const fn new() -&gt; Self {
+        Self {
+            message: UnsafeCell::new(MaybeUninit::uninit()),
+            ready: AtomicBool::new(false),
+        }
+    }
+
+    …
+}
+<span class="boring">}</span></code></pre>
+<p>要发送一条消息, 首先需要把它存进单元格, 之后我们可以通过把<code>ready</code>标志设为<code>true</code>, 把这条消息释放给接收者. 试图这样做不止一次会是危险的, 因为在设置<code>ready</code>标志之后, 接收者可能随时读取这条消息, 这就可能与第二次发送消息的尝试发生竞争. 目前, 我们通过把这个方法标记为<code>unsafe</code>并给使用者留一条注释, 把这一责任交给使用者:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// 安全性: 只调用一次!
+pub unsafe fn send(&amp;self, message: T) {
+    (*self.message.get()).write(message);
+    self.ready.store(true, Release);
+}
+<span class="boring">}</span></code></pre>
+<p>在上面的代码片段中, 我们使用<code>UnsafeCell::get</code>方法获取一个指向<code>MaybeUninit&lt;T&gt;</code>的指针, 并<code>unsafe</code>地解引用它来调用<code>MaybeUninit::write</code>对其进行初始化. 如果被误用, 这可能导致未定义行为, 但我们已经把这个责任推给了调用者.</p>
+<p>对于内存排序, 我们需要使用释放排序, 因为原子存储有效地把消息释放给了接收者. 这确保了如果接收线程以获取排序从<code>self.ready</code>加载到<code>true</code>, 那么从该线程的视角来看, 消息的初始化已经完成.</p>
+<p>对于接收, 我们暂时不去操心提供阻塞式接口. 取而代之, 我们提供两个方法: 一个用于检查是否有可用的消息, 另一个用于接收它. 如果使用者想要阻塞, 那就得由他们自己使用线程停放(见第1章的“线程停放“)之类的机制.</p>
+<p>这是补全这个版本通道的最后两个方法:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn is_ready(&amp;self) -&gt; bool {
+    self.ready.load(Acquire)
+}
+
+/// 安全性: 只调用一次,
+/// 并且只在is_ready()返回true之后调用!
+pub unsafe fn receive(&amp;self) -&gt; T {
+    (*self.message.get()).assume_init_read()
+}
+<span class="boring">}</span></code></pre>
+<p><code>is_ready</code>方法总是可以安全地调用, 而<code>receive</code>方法使用了<code>MaybeUninit::assume_init_read()</code>, 它<code>unsafe</code>地假定该值已经初始化, 并且它不会被用来产生非<code>Copy</code>对象的多个副本. 就像<code>send</code>一样, 我们干脆通过把函数本身标记为<code>unsafe</code>, 把这个问题变成使用者的问题.</p>
+<p>结果是一个技术上可用的通道, 但它笨拙且总体上令人失望. 如果使用得当, 它确实做到了它该做的事, 但有许多微妙的误用方式.</p>
+<p>多次调用<code>send</code>可能导致数据竞争, 因为第二个发送者会在接收者可能正试图读取第一条消息时覆盖数据. 即使接收被正确地同步了, 从多个线程调用<code>send</code>也可能导致两个线程同时尝试写入单元格, 这同样会导致数据竞争. 另外, 多次调用<code>receive</code>会产生消息的两个副本, 即使<code>T</code>没有实现<code>Copy</code>, 因而不能被安全地复制.</p>
+<p>一个更微妙的问题是, 我们的通道缺少<code>Drop</code>实现. <code>MaybeUninit</code>类型不跟踪它是否已经初始化, 因此当它被<code>drop</code>时不会自动<code>drop</code>其内容. 这意味着如果一条消息被发送但从未被接收, 这条消息将永远不会被<code>drop</code>. 这并非不健全(unsound), 但仍然是要避免的. 虽然泄漏在Rust中普遍被认为是安全的, 但通常只有在作为另一次泄漏的后果时才是可接受的. 例如, 泄漏一个<code>Vec</code>也会泄漏它的内容, 但正常使用<code>Vec</code>并不会导致任何泄漏.</p>
+<p>既然我们把一切都交给了使用者负责, 那么这迟早会导致一场不幸的事故.</p>
+<h2 id="通过运行时检查保证安全safety-through-runtime-checks"><a class="header" href="#通过运行时检查保证安全safety-through-runtime-checks">通过运行时检查保证安全(Safety Through Runtime Checks)</a></h2>
+<p>为了提供一个更安全的接口, 我们可以添加一些检查, 让误用导致带有清晰消息的panic, 这比未定义行为好得多.</p>
+<p>先从在消息就绪之前调用<code>receive</code>的问题开始. 这个问题处理起来很简单, 我们所要做的就是在尝试读取消息之前, 让<code>receive</code>方法校验<code>ready</code>标志:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// 如果还没有可用的消息, 则panic.
+///
+/// 提示: 先用`is_ready`检查.
+///
+/// 安全性: 只调用一次!
+pub unsafe fn receive(&amp;self) -&gt; T {
+    if !self.ready.load(Acquire) {
+        panic!("no message available!");
+    }
+    (*self.message.get()).assume_init_read()
+}
+<span class="boring">}</span></code></pre>
+<p>这个函数仍然是<code>unsafe</code>的, 因为使用者仍然有责任不把这个函数调用超过一次, 但没能先检查<code>is_ready()</code>不再会导致未定义行为.</p>
+<p>由于我们现在在<code>receive</code>方法内部对<code>ready</code>标志做了一次获取加载, 提供了必要的同步, 我们可以把<code>is_ready</code>中那次加载的内存排序降为<code>Relaxed</code>, 因为它现在只用于指示性的目的:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn is_ready(&amp;self) -&gt; bool {
+    self.ready.load(Relaxed)
+}
+<span class="boring">}</span></code></pre>
+<blockquote>
+<p>注意: 请记住, <code>ready</code>上的总体修改顺序(total modification order)(见第3章的“放宽排序“)保证了在<code>is_ready</code>从中加载到<code>true</code>之后, <code>receive</code>也会看到<code>true</code>. 无论<code>is_ready</code>中使用哪种内存排序, 都不可能出现<code>is_ready</code>返回<code>true</code>而<code>receive()</code>仍然panic的情况.</p>
+</blockquote>
+<p>下一个要解决的问题是多次调用<code>receive</code>时会发生什么. 我们也可以在<code>receive</code>方法中把<code>ready</code>标志设回<code>false</code>, 从而轻松地让这种情况也导致panic, 像这样:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// 如果还没有可用的消息,
+/// 或者消息已经被消费, 则panic.
+///
+/// 提示: 先用`is_ready`检查.
+pub fn receive(&amp;self) -&gt; T {
+    if !self.ready.swap(false, Acquire) {
+        panic!("no message available!");
+    }
+    // 安全性: 我们刚刚已经检查过(并重置了)ready标志.
+    unsafe { (*self.message.get()).assume_init_read() }
+}
+<span class="boring">}</span></code></pre>
+<p>我们只是把加载换成了交换为<code>false</code>, 然后<code>receive</code>方法就突然在任何情况下都完全安全了. 这个函数不再被标记为<code>unsafe</code>. 与其让使用者对一切负责, 现在由我们来为<code>unsafe</code>代码负责, 这让使用者轻松了不少.</p>
+<p>对于<code>send</code>, 情况要稍微复杂一些. 为了防止多个<code>send</code>调用同时访问这个单元格, 我们需要知道是否已经有另一个<code>send</code>调用开始了. <code>ready</code>标志只告诉我们另一个<code>send</code>调用是否已经结束, 所以它不够用.</p>
+<p>让我们再加第二个标志, 名为<code>in_use</code>, 用来指示这个通道是否已经被投入使用:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Channel&lt;T&gt; {
+    message: UnsafeCell&lt;MaybeUninit&lt;T&gt;&gt;,
+    in_use: AtomicBool, // 新增!
+    ready: AtomicBool,
+}
+
+impl&lt;T&gt; Channel&lt;T&gt; {
+    pub const fn new() -&gt; Self {
+        Self {
+            message: UnsafeCell::new(MaybeUninit::uninit()),
+            in_use: AtomicBool::new(false), // 新增!
+            ready: AtomicBool::new(false),
+        }
+    }
+
+    …
+}
+<span class="boring">}</span></code></pre>
+<p>现在我们所要做的就是在<code>send</code>方法中访问单元格之前把<code>in_use</code>设为<code>true</code>, 如果它已经被另一次调用设置过, 就panic:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>/// 当尝试发送多于一条消息时panic.
+pub fn send(&amp;self, message: T) {
+    if self.in_use.swap(true, Relaxed) {
+        panic!("can't send more than one message!");
+    }
+    unsafe { (*self.message.get()).write(message) };
+    self.ready.store(true, Release);
+}
+<span class="boring">}</span></code></pre>
+<p>我们可以对这个原子交换操作使用放宽内存排序, 因为<code>in_use</code>的总体修改顺序(见第3章的“放宽排序“)保证了在<code>in_use</code>上只会有一个交换操作返回<code>false</code>, 而这是<code>send</code>唯一会尝试访问单元格的情况.</p>
+<p>我们现在有了一个完全安全的接口, 但仍然还剩一个问题. 最后这个遗留问题出现在发送一条从未被接收的消息时: 它永远不会被<code>drop</code>. 虽然这不会导致未定义行为, 并且在safe代码中是允许的, 但这绝对是应该避免的.</p>
+<p>由于我们在<code>receive</code>方法中重置了<code>ready</code>标志, 解决这个问题很容易: <code>ready</code>标志指示单元格中是否有一条尚未被接收的消息需要被<code>drop</code>.</p>
+<p>在<code>Channel</code>的<code>Drop</code>实现中, 我们不需要用原子操作来检查这个原子<code>ready</code>标志, 因为一个对象只有在完全归某个线程所有, 并且没有任何未结束的借用时, 才会被那个线程<code>drop</code>. 这意味着我们可以使用<code>AtomicBool::get_mut</code>方法, 它接受一个独占引用(<code>&amp;mut self</code>), 从而证明原子访问是不必要的. 对于<code>UnsafeCell</code>也是一样, 通过<code>UnsafeCell::get_mut</code>.</p>
+<p>利用这一点, 这里是我们这个完全安全且不会泄漏的通道的最后一块拼图:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for Channel&lt;T&gt; {
+    fn drop(&amp;mut self) {
+        if *self.ready.get_mut() {
+            unsafe { self.message.get_mut().assume_init_drop() }
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>让我们试一试!</p>
+<p>由于我们的<code>Channel</code>(还)没有提供阻塞式接口, 我们将手动使用线程停放来等待消息. 只要还没有消息就绪, 接收线程就会自己<code>park()</code>, 而发送线程在发送了东西之后会<code>unpark()</code>接收者.</p>
+<p>下面是一个完整的测试程序, 它通过我们的<code>Channel</code>把一个字符串字面量<code>"hello world!"</code>从第二个线程发回主线程:</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    let channel = Channel::new();
+    let t = thread::current();
+    thread::scope(|s| {
+        s.spawn(|| {
+            channel.send("hello world!");
+            t.unpark();
+        });
+        while !channel.is_ready() {
+            thread::park();
+        }
+        assert_eq!(channel.receive(), "hello world!");
+    });
+}</code></pre>
+<p>这个程序可以编译, 运行, 并干净地退出, 表明我们的<code>Channel</code>按预期工作.</p>
+<p>如果我们把<code>send</code>那一行复制一份, 还能看到我们的安全检查之一发挥作用, 程序运行时会产生下面这条panic消息:</p>
+<pre><code class="language-text">thread '&lt;unnamed&gt;' panicked at 'can't send more than one message!', src/main.rs
+</code></pre>
+<p>虽然一个panic的程序并不好, 但让程序可靠地panic, 远比让它接近未定义行为的潜在恐怖要好得多.</p>
+<h3 id="为通道状态使用单个原子操作using-a-single-atomic-for-the-channel-state"><a class="header" href="#为通道状态使用单个原子操作using-a-single-atomic-for-the-channel-state">为通道状态使用单个原子操作(Using a Single Atomic for the Channel State)</a></h3>
+<p>如果你对实现通道还意犹未尽, 这里有一个微妙的变体, 它可以节省一个字节的内存.</p>
+<p>我们不使用两个独立的原子布尔值来表示通道的状态, 而是用一个<code>AtomicU8</code>来表示全部四种状态. 我们不再原子地交换布尔值, 而是必须使用<code>compare_exchange</code>来原子地检查通道是否处于预期的状态, 并把它改成另一种状态.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>const EMPTY: u8 = 0;
+const WRITING: u8 = 1;
+const READY: u8 = 2;
+const READING: u8 = 3;
+
+pub struct Channel&lt;T&gt; {
+    message: UnsafeCell&lt;MaybeUninit&lt;T&gt;&gt;,
+    state: AtomicU8,
+}
+
+unsafe impl&lt;T: Send&gt; Sync for Channel&lt;T&gt; {}
+
+impl&lt;T&gt; Channel&lt;T&gt; {
+    pub const fn new() -&gt; Self {
+        Self {
+            message: UnsafeCell::new(MaybeUninit::uninit()),
+            state: AtomicU8::new(EMPTY),
+        }
+    }
+
+    pub fn send(&amp;self, message: T) {
+        if self.state.compare_exchange(
+            EMPTY, WRITING, Relaxed, Relaxed
+        ).is_err() {
+            panic!("can't send more than one message!");
+        }
+        unsafe { (*self.message.get()).write(message) };
+        self.state.store(READY, Release);
+    }
+
+    pub fn is_ready(&amp;self) -&gt; bool {
+        self.state.load(Relaxed) == READY
+    }
+
+    pub fn receive(&amp;self) -&gt; T {
+        if self.state.compare_exchange(
+            READY, READING, Acquire, Relaxed
+        ).is_err() {
+            panic!("no message available!");
+        }
+        unsafe { (*self.message.get()).assume_init_read() }
+    }
+}
+
+impl&lt;T&gt; Drop for Channel&lt;T&gt; {
+    fn drop(&amp;mut self) {
+        if *self.state.get_mut() == READY {
+            unsafe { self.message.get_mut().assume_init_drop() }
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<h2 id="通过类型保证安全safety-through-types"><a class="header" href="#通过类型保证安全safety-through-types">通过类型保证安全(Safety Through Types)</a></h2>
+<p>虽然我们已经成功地保护了<code>Channel</code>的使用者免受未定义行为, 但如果他们不小心用错, 仍然有panic的风险. 理想情况下, 编译器会检查正确的用法, 并在程序甚至还没运行之前就指出误用.</p>
+<p>让我们来看看不止一次调用<code>send</code>或<code>receive</code>的问题.</p>
+<p>为了防止一个函数被调用不止一次, 我们可以让它按值接收一个参数, 对于非<code>Copy</code>类型, 这会消耗掉那个对象. 一个对象被消耗, 或者说被移动之后, 它就从调用者那里消失了, 从而防止它被再次使用.</p>
+<p>把调用<code>send</code>或<code>receive</code>的能力各自表示为一个单独的(非<code>Copy</code>)类型, 并在执行操作时消耗掉那个对象, 我们就能确保每个操作只能发生一次.</p>
+<p>这就引出了下面的接口设计: 不再使用单个<code>Channel</code>类型, 而是用一对<code>Sender</code>和<code>Receiver</code>来表示一个通道, 它们各自有一个按值接收<code>self</code>的方法:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn channel&lt;T&gt;() -&gt; (Sender&lt;T&gt;, Receiver&lt;T&gt;) { … }
+pub struct Sender&lt;T&gt; { … }
+pub struct Receiver&lt;T&gt; { … }
+
+impl&lt;T&gt; Sender&lt;T&gt; {
+    pub fn send(self, message: T) { … }
+}
+
+impl&lt;T&gt; Receiver&lt;T&gt; {
+    pub fn is_ready(&amp;self) -&gt; bool { … }
+    pub fn receive(self) -&gt; T { … }
+}
+<span class="boring">}</span></code></pre>
+<p>使用者可以通过调用<code>channel()</code>来创建一个通道, 它会给他们一个<code>Sender</code>和一个<code>Receiver</code>. 他们可以自由地传递这些对象, 把它们移动到另一个线程, 等等. 但是, 他们无法得到其中任何一个的多个副本, 这就保证了<code>send</code>和<code>receive</code>各自只能被调用一次.</p>
+<p>要实现这一点, 我们需要为<code>UnsafeCell</code>和<code>AtomicBool</code>找个地方. 之前我们只有一个包含这些字段的结构体, 但现在我们有两个独立的结构体, 其中任何一个都可能比另一个存活得更久.</p>
+<p>由于发送者和接收者需要共享这些变量的所有权, 我们将使用一个<code>Arc</code>(见第1章的“引用计数“)来为我们提供一个引用计数的共享分配, 并在其中存储共享的<code>Channel</code>对象. 如下列代码所示, <code>Channel</code>类型不必是公开的, 因为它的存在只是一个与使用者无关的实现细节.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Sender&lt;T&gt; {
+    channel: Arc&lt;Channel&lt;T&gt;&gt;,
+}
+
+pub struct Receiver&lt;T&gt; {
+    channel: Arc&lt;Channel&lt;T&gt;&gt;,
+}
+
+struct Channel&lt;T&gt; { // 不再是`pub`
+    message: UnsafeCell&lt;MaybeUninit&lt;T&gt;&gt;,
+    ready: AtomicBool,
+}
+
+unsafe impl&lt;T&gt; Sync for Channel&lt;T&gt; where T: Send {}
+<span class="boring">}</span></code></pre>
+<p>和之前一样, 我们在<code>T</code>是<code>Send</code>的条件下为<code>Channel&lt;T&gt;</code>实现<code>Sync</code>, 以允许它跨线程使用.</p>
+<p>注意, 我们不再像之前的通道实现那样需要<code>in_use</code>这个原子布尔值了. 它只被<code>send</code>用来检查自己没有被调用不止一次, 而现在这一点由类型系统静态地保证了.</p>
+<p>用来创建通道和发送者-接收者对的<code>channel</code>函数, 看起来与我们之前的<code>Channel::new</code>函数相似, 区别在于它把<code>Channel</code>包进一个<code>Arc</code>, 并把这个<code>Arc</code>和它的一个克隆分别包进<code>Sender</code>和<code>Receiver</code>类型:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn channel&lt;T&gt;() -&gt; (Sender&lt;T&gt;, Receiver&lt;T&gt;) {
+    let a = Arc::new(Channel {
+        message: UnsafeCell::new(MaybeUninit::uninit()),
+        ready: AtomicBool::new(false),
+    });
+
+    (Sender { channel: a.clone() }, Receiver { channel: a })
+}
+<span class="boring">}</span></code></pre>
+<p><code>send</code>, <code>is_ready</code>和<code>receive</code>方法与之前实现的基本相同, 只有几处不同:</p>
+<ul>
+<li>它们现在被移动到各自所属的类型上, 这样只有(唯一的那个)发送者可以发送, 只有(唯一的那个)接收者可以接收.</li>
+<li><code>send</code>和<code>receive</code>现在按值接收<code>self</code>而不是按引用, 以确保它们各自只能被调用一次.</li>
+<li><code>send</code>不再会panic, 因为它的前提条件(只被调用一次)现在已由静态方式保证.</li>
+</ul>
+<p>所以, 它们现在看起来像这样:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Sender&lt;T&gt; {
+    /// 这永远不会panic. :)
+    pub fn send(self, message: T) {
+        unsafe { (*self.channel.message.get()).write(message) };
+        self.channel.ready.store(true, Release);
+    }
+}
+
+impl&lt;T&gt; Receiver&lt;T&gt; {
+    pub fn is_ready(&amp;self) -&gt; bool {
+        self.channel.ready.load(Relaxed)
+    }
+
+    pub fn receive(self) -&gt; T {
+        if !self.channel.ready.swap(false, Acquire) {
+            panic!("no message available!");
+        }
+        unsafe { (*self.channel.message.get()).assume_init_read() }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p><code>receive</code>函数仍然可能panic, 因为使用者仍然可能在<code>is_ready()</code>返回<code>true</code>之前就调用它. 它仍然使用<code>swap</code>来把<code>ready</code>标志设回<code>false</code>(而不只是<code>load</code>), 以便<code>Channel</code>的<code>Drop</code>实现知道是否有一条未读取的消息需要被<code>drop</code>.</p>
+<p>那个<code>Drop</code>实现与我们之前实现的完全相同:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for Channel&lt;T&gt; {
+    fn drop(&amp;mut self) {
+        if *self.ready.get_mut() {
+            unsafe { self.message.get_mut().assume_init_drop() }
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>当<code>Sender&lt;T&gt;</code>或<code>Receiver&lt;T&gt;</code>被<code>drop</code>时, <code>Arc&lt;Channel&lt;T&gt;&gt;</code>的<code>Drop</code>实现会减少那块分配的引用计数器. 当第二个被<code>drop</code>时, 计数器归零, <code>Channel&lt;T&gt;</code>自身随之被<code>drop</code>. 这会调用我们上面的<code>Drop</code>实现, 在其中如果有一条已发送但未接收的消息, 我们就可以<code>drop</code>它.</p>
+<p>让我们试一试:</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    thread::scope(|s| {
+        let (sender, receiver) = channel();
+        let t = thread::current();
+        s.spawn(move || {
+            sender.send("hello world!");
+            t.unpark();
+        });
+
+        while !receiver.is_ready() {
+            thread::park();
+        }
+
+        assert_eq!(receiver.receive(), "hello world!");
+    });
+}</code></pre>
+<p>我们仍然必须手动使用线程停放来等待一条消息, 这有点不方便, 但我们稍后会处理这个问题.</p>
+<p>到目前为止, 我们的目标是至少让一种形式的误用在编译期变得不可能. 与上次不同, 试图发送两次不会产生一个会panic的程序, 而是根本不会产生一个有效的程序. 如果我们给上面那个能正常工作的程序再加一个<code>send</code>调用, 编译器现在就会抓住这个问题, 并耐心地告诉我们错在哪里:</p>
+<pre><code class="language-text">error[E0382]: use of moved value: `sender`
+   --&gt; src/main.rs
+    |
+    |         sender.send("hello world!");
+    |         ------------------- `sender` moved due to this method call
+    |         |
+    |         sender.send("second message");
+    |         ^^^^^^ value used here after move
+    |
+
+note: this function takes ownership of the receiver `self`, which moves `sender`
+   --&gt; src/lib.rs
+    |
+    |     pub fn send(self, message: T) {
+    |             ^^^^
+    = note: move occurs because `sender` has type `Sender&lt;&amp;str&gt;`,
+            which does not implement the `Copy` trait
+</code></pre>
+<p>视情况而定, 设计一个能在编译期抓住错误的接口可能极其棘手. 如果情况确实适合这样的接口, 它不仅能给使用者带来更多便利, 还能减少那些现在已由静态保证的事情的运行时检查次数. 例如, 我们不再需要<code>in_use</code>标志, 并从<code>send</code>方法中去掉了<code>swap</code>和检查.</p>
+<p>不幸的是, 新的问题可能会出现, 导致更多的运行时开销. 在这个例子中, 问题在于所有权的拆分, 为此我们不得不求助于<code>Arc</code>, 并付出一次内存分配的代价.</p>
+<p>在安全, 便利, 灵活性, 简单性和性能之间做出权衡是不幸的, 但有时无法避免. Rust总体上力求让你轻松地在所有这些方面都表现出色, 但有时会让你牺牲一点某一方面来最大化另一方面.</p>
+<h2 id="通过借用避免内存分配borrowing-to-avoid-allocation"><a class="header" href="#通过借用避免内存分配borrowing-to-avoid-allocation">通过借用避免内存分配(Borrowing to Avoid Allocation)</a></h2>
+<p>我们刚刚设计的基于<code>Arc</code>的通道实现使用起来非常方便 – 代价是一些性能, 因为它必须分配内存. 如果我们想为效率做优化, 可以通过让使用者负责共享的<code>Channel</code>对象, 用一些便利换取性能. 与其在幕后负责<code>Channel</code>的分配和所有权, 我们可以强制使用者创建一个能被<code>Sender</code>和<code>Receiver</code>借用的<code>Channel</code>. 这样, 他们可以选择把这个<code>Channel</code>直接放进一个局部变量, 从而避免分配内存的开销.</p>
+<p>我们也不得不牺牲一些简单性, 因为现在必须处理借用和生命周期.</p>
+<p>所以, 这三个类型现在看起来如下, <code>Channel</code>重新变为公开的, 而<code>Sender</code>和<code>Receiver</code>在某个生命周期内借用它.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Channel&lt;T&gt; {
+    message: UnsafeCell&lt;MaybeUninit&lt;T&gt;&gt;,
+    ready: AtomicBool,
+}
+
+unsafe impl&lt;T&gt; Sync for Channel&lt;T&gt; where T: Send {}
+
+pub struct Sender&lt;'a, T&gt; {
+    channel: &amp;'a Channel&lt;T&gt;,
+}
+
+pub struct Receiver&lt;'a, T&gt; {
+    channel: &amp;'a Channel&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>我们不再使用<code>channel()</code>函数来创建(<code>Sender</code>, <code>Receiver</code>)对, 而是回到本章前面用过的<code>Channel::new</code>, 让使用者可以把这样的对象创建为一个局部变量.</p>
+<p>此外, 我们还需要一种方式, 让使用者创建会借用该<code>Channel</code>的<code>Sender</code>和<code>Receiver</code>对象. 这需要是一次独占借用(<code>&amp;mut Channel</code>), 以确保同一个通道不可能有多个发送者或接收者. 通过同时提供<code>Sender</code>和<code>Receiver</code>, 我们可以把这次独占借用拆分成两个共享借用, 使得发送者和接收者都能引用这个通道, 同时阻止其他任何东西碰这个通道.</p>
+<p>这就引出了下面的实现:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Channel&lt;T&gt; {
+    pub const fn new() -&gt; Self {
+        Self {
+            message: UnsafeCell::new(MaybeUninit::uninit()),
+            ready: AtomicBool::new(false),
+        }
+    }
+
+    pub fn split&lt;'a&gt;(&amp;'a mut self) -&gt; (Sender&lt;'a, T&gt;, Receiver&lt;'a, T&gt;) {
+        *self = Self::new();
+        (Sender { channel: self }, Receiver { channel: self })
+    }
+}
+<span class="boring">}</span></code></pre>
+<p><code>split</code>方法, 连同它有些复杂的签名, 值得仔细看一看. 它通过一个独占引用独占地借用<code>self</code>, 但把它拆分成两个共享引用, 分别包在<code>Sender</code>和<code>Receiver</code>类型里. <code>'a</code>生命周期表明这两个对象都借用了某个生命周期有限的东西; 在这里就是<code>Channel</code>自身. 由于<code>Channel</code>被独占借用, 只要<code>Sender</code>或<code>Receiver</code>对象还存在, 调用者就无法借用或移动它.</p>
+<p>然而, 一旦这两个对象都不再存在, 可变借用就到期了, 编译器就会欣然允许第二次调用<code>split()</code>来再次借用这个<code>Channel</code>对象. 虽然我们可以假定在<code>Sender</code>和<code>Receiver</code>仍然存在时<code>split()</code>不会被再次调用, 但我们无法阻止在这些对象被<code>drop</code>或被遗忘之后再调用一次<code>split()</code>. 我们需要确保不会意外地为一个<code>ready</code>标志已经置位的通道创建新的<code>Sender</code>或<code>Receiver</code>对象, 因为那会破坏那些防止未定义行为的假设.</p>
+<p>通过在<code>split()</code>中把<code>*self</code>覆盖为一个新的空通道, 我们确保在创建<code>Sender</code>和<code>Receiver</code>对象时它处于预期的状态. 这还会在旧的<code>*self</code>上调用<code>Drop</code>实现, 由它负责<code>drop</code>之前已发送但未被接收的消息.</p>
+<blockquote>
+<p>注意: 由于<code>split</code>签名中的生命周期来自<code>self</code>, 它可以被省略. 上面代码片段中<code>split</code>的签名与下面这个不那么啰嗦的版本完全相同:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn split(&amp;mut self) -&gt; (Sender&lt;T&gt;, Receiver&lt;T&gt;) { … }
+<span class="boring">}</span></code></pre>
+<p>虽然这个版本没有明确显示返回的对象借用了<code>self</code>, 但编译器仍然会完全按照检查那个更啰嗦的版本的方式, 检查生命周期的正确使用.</p>
+</blockquote>
+<p>其余的方法和<code>Drop</code>实现与我们的基于<code>Arc</code>的实现相同, 只是<code>Sender</code>和<code>Receiver</code>类型多了一个<code>'_</code>生命周期参数. (如果你忘了这些, 编译器会贴心地建议加上它们.) 为了完整起见, 这里是其余的代码:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Sender&lt;'_, T&gt; {
+    pub fn send(self, message: T) {
+        unsafe { (*self.channel.message.get()).write(message) };
+        self.channel.ready.store(true, Release);
+    }
+}
+
+impl&lt;T&gt; Receiver&lt;'_, T&gt; {
+    pub fn is_ready(&amp;self) -&gt; bool {
+        self.channel.ready.load(Relaxed)
+    }
+
+    pub fn receive(self) -&gt; T {
+        if !self.channel.ready.swap(false, Acquire) {
+            panic!("no message available!");
+        }
+        unsafe { (*self.channel.message.get()).assume_init_read() }
+    }
+}
+
+impl&lt;T&gt; Drop for Channel&lt;T&gt; {
+    fn drop(&amp;mut self) {
+        if *self.ready.get_mut() {
+            unsafe { self.message.get_mut().assume_init_drop() }
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>让我们测试一下!</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    let mut channel = Channel::new();
+    thread::scope(|s| {
+        let (sender, receiver) = channel.split();
+        let t = thread::current();
+        s.spawn(move || {
+            sender.send("hello world!");
+            t.unpark();
+        });
+
+        while !receiver.is_ready() {
+            thread::park();
+        }
+
+        assert_eq!(receiver.receive(), "hello world!");
+    });
+}</code></pre>
+<p>与基于<code>Arc</code>的版本相比, 便利性的下降相当小: 我们只需要多写一行来手动创建一个<code>Channel</code>对象. 但请注意, 通道必须在作用域之前创建, 才能向编译器证明它的存在会比发送者和接收者都更久.</p>
+<p>要亲眼看看编译器的借用检查器如何工作, 可以试着在不同位置再加上一次<code>channel.split()</code>调用. 你会看到, 在线程作用域内第二次调用它会导致错误, 而在作用域之后调用则是可以接受的. 甚至在作用域之前调用<code>split()</code>也没问题, 只要你在作用域开始之前就不再使用返回的<code>Sender</code>和<code>Receiver</code>.</p>
+<h2 id="阻塞blocking"><a class="header" href="#阻塞blocking">阻塞(Blocking)</a></h2>
+<p>让我们终于来处理<code>Channel</code>最后一个主要的不便之处: 缺少阻塞式接口. 每次测试通道的新变体时, 我们都已经用过线程停放. 把这一模式集成到通道本身应该不会太难.</p>
+<p>为了能够解除停放接收者, 发送者需要知道该解除停放哪个线程. <code>std::thread::Thread</code>类型表示一个线程的句柄, 正是我们调用<code>unpark()</code>所需要的东西. 我们将把接收线程的句柄存储在<code>Sender</code>对象里, 如下所示:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use std::thread::Thread;
+
+pub struct Sender&lt;'a, T&gt; {
+    channel: &amp;'a Channel&lt;T&gt;,
+    receiving_thread: Thread, // 新增!
+}
+<span class="boring">}</span></code></pre>
+<p>然而, 如果<code>Receiver</code>对象在线程之间被发送, 这个句柄就会指向错误的线程. <code>Sender</code>对此一无所知, 仍会指向最初持有<code>Receiver</code>的那个线程.</p>
+<p>我们可以通过让<code>Receiver</code>更受限制一些来处理这个问题, 即不再允许它在线程之间发送. 正如第1章的“线程安全: Send与Sync“中所讨论的, 我们可以使用特殊的<code>PhantomData</code>标记类型来给我们的结构体加上这个限制. <code>PhantomData&lt;*const ()&gt;</code>就能胜任, 因为像<code>*const ()</code>这样的裸指针没有实现<code>Send</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Receiver&lt;'a, T&gt; {
+    channel: &amp;'a Channel&lt;T&gt;,
+    _no_send: PhantomData&lt;*const ()&gt;, // 新增!
+}
+<span class="boring">}</span></code></pre>
+<p>接下来, 我们必须修改<code>Channel::split</code>方法来填入这些新字段, 像这样:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn split&lt;'a&gt;(&amp;'a mut self) -&gt; (Sender&lt;'a, T&gt;, Receiver&lt;'a, T&gt;) {
+    *self = Self::new();
+    (
+        Sender {
+            channel: self,
+            receiving_thread: thread::current(), // 新增!
+        },
+        Receiver {
+            channel: self,
+            _no_send: PhantomData, // 新增!
+        }
+    )
+}
+<span class="boring">}</span></code></pre>
+<p>我们为<code>receiving_thread</code>字段使用当前线程的句柄, 因为我们返回的<code>Receiver</code>对象会留在当前线程上.</p>
+<p><code>send</code>方法变化不大, 如下所示. 我们只需要在<code>receiving_thread</code>上调用<code>unpark()</code>, 以便在接收者正在等待时唤醒它:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Sender&lt;'_, T&gt; {
+    pub fn send(self, message: T) {
+        unsafe { (*self.channel.message.get()).write(message) };
+        self.channel.ready.store(true, Release);
+        self.receiving_thread.unpark(); // 新增!
+    }
+}
+<span class="boring">}</span></code></pre>
+<p><code>receive</code>函数的变化稍大一些. 新版本在还没有消息时不会panic, 而是会耐心地使用<code>thread::park()</code>等待一条消息, 然后重试, 必要时重试任意多次.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Receiver&lt;'_, T&gt; {
+    pub fn receive(self) -&gt; T {
+        while !self.channel.ready.swap(false, Acquire) {
+            thread::park();
+        }
+        unsafe { (*self.channel.message.get()).assume_init_read() }
+    }
+}
+<span class="boring">}</span></code></pre>
+<blockquote>
+<p>注意: 请记住, <code>thread::park()</code>可能会虚假地返回. (或者是因为我们的<code>send</code>方法之外的某个东西调用了<code>unpark()</code>.) 这意味着我们不能假定<code>park()</code>返回时<code>ready</code>标志已经被置位. 所以, 我们需要用一个循环在被解除停放之后再次检查这个标志.</p>
+</blockquote>
+<p><code>Channel&lt;T&gt;</code>结构体, 它的<code>Sync</code>实现, 它的<code>new</code>函数以及它的<code>Drop</code>实现都保持不变.</p>
+<p>让我们试一试!</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    let mut channel = Channel::new();
+    thread::scope(|s| {
+        let (sender, receiver) = channel.split();
+        s.spawn(move || {
+            sender.send("hello world!");
+        });
+        assert_eq!(receiver.receive(), "hello world!");
+    });
+}</code></pre>
+<p>显然, 这个<code>Channel</code>比上一个用起来更方便, 至少在这个简单的测试程序里是这样. 我们为这份便利付出的代价是牺牲了一些灵活性: 只有调用<code>split()</code>的那个线程才能调用<code>receive()</code>. 如果你把<code>send</code>和<code>receive</code>两行对调, 这个程序就不再能编译了. 视使用场景而定, 这可能是完全可以接受的, 也可能是有用的, 还可能非常不方便.</p>
+<p>有很多方法可以解决这个问题, 其中许多会给我们带来一些额外的复杂性并影响性能. 总的来说, 我们可以继续探索的变体和权衡几乎是无穷无尽的.</p>
+<p>我们很容易就能在这上面耗掉多得离谱的小时数, 为每一种能想象到的使用场景乃至更多场景, 实现另外二十个一次性通道的变体, 每个都有略微不同的特性. 虽然那听起来可能很有趣, 但我们大概应该避开这个兔子洞, 在事情失控之前结束这一章.</p>
+<h2 id="小结summary"><a class="header" href="#小结summary">小结(Summary)</a></h2>
+<ul>
+<li>通道用于在线程之间发送消息.</li>
+<li>一个简单而灵活, 但可能效率不高的通道, 只需一个<code>Mutex</code>和一个<code>Condvar</code>就相对容易实现.</li>
+<li>一次性通道是设计为只发送一条消息的通道.</li>
+<li><code>MaybeUninit&lt;T&gt;</code>类型可用于表示一个可能尚未初始化的<code>T</code>. 它的接口大多是不安全的, 这使得它的使用者有责任跟踪它是否已经初始化, 不复制<code>Copy</code>数据, 并在必要时<code>drop</code>其内容.</li>
+<li>不<code>drop</code>对象(也称为泄漏或遗忘)是安全的, 但如果没有正当理由, 这样做是不被提倡的.</li>
+<li>panic是创建安全接口的重要工具.</li>
+<li>按值接收一个非<code>Copy</code>对象可用于防止某件事被做不止一次.</li>
+<li>独占借用以及拆分借用可以成为强制正确性的强大工具.</li>
+<li>我们可以通过确保一个对象的类型没有实现<code>Send</code>来确保它留在同一个线程上, 这可以借助<code>PhantomData</code>标记类型来实现.</li>
+<li>每一个设计和实现决策都涉及权衡, 最好针对具体的使用场景来做出.</li>
+<li>在没有使用场景的情况下进行设计可能既有趣又有教育意义, 但可能变成一项无止境的任务.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="chapter-04.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="chapter-06.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="chapter-04.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="chapter-06.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+        <script>
+            window.playground_line_numbers = true;
+        </script>
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+        <script src="ace-2a3cd908.js"></script>
+        <script src="mode-rust-2c9d5c9a.js"></script>
+        <script src="editor-16ca416c.js"></script>
+        <script src="theme-dawn-4493f9c8.js"></script>
+        <script src="theme-tomorrow_night-9dbe62a9.js"></script>
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

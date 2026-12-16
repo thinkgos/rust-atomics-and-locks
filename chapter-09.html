@@ -1,0 +1,1032 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>第9章-构建我们自己的锁 - Rust Atomics and Locks 中文翻译</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+        <!-- MathJax -->
+        <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-d3ba3e7a.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-7d2eecf2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Rust Atomics and Locks 中文翻译</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/thinkgos/rust-atomics-and-locks" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="第9章-构建我们自己的锁"><a class="header" href="#第9章-构建我们自己的锁">第9章 构建我们自己的锁</a></h1>
+<p>在本章中, 我们将构建我们自己的互斥锁(mutex), 条件变量(condition variable)和读写锁(reader-writer lock). 对它们中的每一个, 我们都会从一个非常基础的版本开始, 然后对它进行扩展, 使它更高效.</p>
+<p>由于我们不打算使用标准库中的锁类型(那属于作弊), 我们将不得不使用第8章中的工具, 才能让线程在没有忙循环(busy-looping)的情况下等待. 不过, 正如我们在那一章中所看到的, 操作系统提供的可用工具在不同平台上差异很大, 这使得构建能在各平台通用的东西变得困难.</p>
+<p>幸运的是, 大多数现代操作系统都支持类似futex的功能, 或者至少支持唤醒和等待操作. 正如我们在第8章中所看到的, Linux自2003年起通过futex系统调用(syscall)支持它们, Windows自2012年起通过<code>WaitOnAddress</code>系列函数支持它们, FreeBSD自2016年起作为<code>_umtx_op</code>系统调用的一部分支持它们, 等等.</p>
+<p>最值得注意的例外是macOS. 虽然它的内核确实支持这些操作, 但并没有通过任何稳定的, 可公开使用的, 我们能用的C函数暴露出来. 不过, macOS确实附带了一个较新版本的libc++, 它是C++标准库的一个实现. 这个库包含对C++20的支持, 而C++20正是内置了非常基础的原子等待和唤醒操作(比如<code>std::atomic&lt;T&gt;::wait()</code>)的那个C++版本. 虽然由于种种原因, 从Rust中使用它有些棘手, 但它确实是可行的, 这让我们在macOS上也能获得基础的类似futex的等待和唤醒功能.</p>
+<p>我们不会深入那些肮脏的细节, 而是改用crates.io上的<code>atomic-wait</code> crate, 由它来为我们的加锁原语(locking primitive)提供构建块. 这个crate只提供三个函数: <code>wait()</code>, <code>wake_one()</code>和<code>wake_all()</code>. 它为所有主流平台实现了这些函数, 使用的是我们上面讨论过的各种平台特定实现. 这意味着, 只要我们坚持使用这三个函数, 就不必再考虑任何平台特定的细节.</p>
+<p>这些函数的行为与我们在第8章“Futex“一节中为Linux实现的同名函数一样, 但让我们快速回顾一下它们是如何工作的:</p>
+<p><code>wait(&amp;AtomicU32, u32)</code></p>
+<p>这个函数用于等待, 直到原子变量不再包含给定的值为止. 如果原子变量中存储的值等于给定的值, 它就会阻塞. 当另一个线程修改了该原子变量的值时, 那个线程需要在同一个原子变量上调用下面某个唤醒函数, 把正在等待的线程从睡眠中唤醒.</p>
+<p>这个函数可能会在没有对应的唤醒操作的情况下虚假地(spuriously)返回. 所以请务必在它返回之后检查原子变量的值, 必要时重复调用<code>wait()</code>.</p>
+<p><code>wake_one(&amp;AtomicU32)</code></p>
+<p>这会唤醒一个当前阻塞在同一个原子变量的<code>wait()</code>上的线程. 在修改原子变量之后立刻使用它, 以便把这一变化告知一个正在等待的线程.</p>
+<p><code>wake_all(&amp;AtomicU32)</code></p>
+<p>这会唤醒所有当前阻塞在同一个原子变量的<code>wait()</code>上的线程. 在修改原子变量之后立刻使用它, 以便把这一变化告知那些正在等待的线程.</p>
+<p>只支持32位原子操作(atomics), 因为这是所有主流平台都支持的唯一大小.</p>
+<blockquote>
+<p>注意: 在第8章“Futex“一节中, 我们讨论了一个非常小的示例, 展示了这些函数在实践中是如何使用的. 如果你已经忘记了, 务必在继续之前看看那个示例.</p>
+</blockquote>
+<p>要使用<code>atomic-wait</code> crate, 请把<code>atomic-wait = "1"</code>添加到你的<code>Cargo.toml</code>中的<code>[dependencies]</code>小节; 或者运行<code>cargo add atomic-wait@1</code>, 它会替你完成这件事. 这三个函数定义在该crate的根上, 可以用<code>use atomic_wait::{wait, wake_one, wake_all};</code>导入.</p>
+<blockquote>
+<p>注意: 到你读到这里的时候, 这个crate可能已经有更新的版本了, 但本章针对的只有主版本1. 更新的版本可能没有兼容的接口.</p>
+</blockquote>
+<p>既然我们已经准备好了基础的构建块, 那就开始吧.</p>
+<h2 id="互斥锁mutex"><a class="header" href="#互斥锁mutex">互斥锁(Mutex)</a></h2>
+<p>在构建我们的<code>Mutex&lt;T&gt;</code>时, 我们会把第4章中的<code>SpinLock&lt;T&gt;</code>类型当作参照. 与阻塞无关的部分, 比如锁守卫(lock guard)类型的设计, 将保持不变.</p>
+<p>让我们从类型定义开始. 与自旋锁(spin lock)相比, 我们必须做一处改动: 不再使用设为<code>false</code>或<code>true</code>的<code>AtomicBool</code>, 而是使用设为0或1的<code>AtomicU32</code>, 这样我们才能把它用于原子等待和唤醒函数.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Mutex&lt;T&gt; {
+    /// 0: 未加锁
+    /// 1: 已加锁
+    state: AtomicU32,
+    value: UnsafeCell&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>和自旋锁一样, 我们需要承诺<code>Mutex&lt;T&gt;</code>可以在线程之间共享, 即使它包含一个吓人的<code>UnsafeCell</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>unsafe impl&lt;T&gt; Sync for Mutex&lt;T&gt; where T: Send {}
+<span class="boring">}</span></code></pre>
+<p>我们还会添加一个<code>MutexGuard</code>类型, 它实现<code>Deref</code>和<code>DerefMut</code> trait, 以提供完全安全的加锁接口, 就像我们在第4章“使用锁守卫的安全接口“一节中所做的那样:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct MutexGuard&lt;'a, T&gt; {
+    mutex: &amp;'a Mutex&lt;T&gt;,
+}
+
+impl&lt;T&gt; Deref for MutexGuard&lt;'_, T&gt; {
+    type Target = T;
+    fn deref(&amp;self) -&gt; &amp;T {
+        unsafe { &amp;*self.mutex.value.get() }
+    }
+}
+
+impl&lt;T&gt; DerefMut for MutexGuard&lt;'_, T&gt; {
+    fn deref_mut(&amp;mut self) -&gt; &amp;mut T {
+        unsafe { &amp;mut *self.mutex.value.get() }
+    }
+}
+<span class="boring">}</span></code></pre>
+<blockquote>
+<p>注意: 关于锁守卫类型的设计与运作方式, 参见第4章“使用锁守卫的安全接口“一节.</p>
+</blockquote>
+<p>在进入有趣的部分之前, 我们也顺手把<code>Mutex::new</code>函数解决掉.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Mutex&lt;T&gt; {
+    pub const fn new(value: T) -&gt; Self {
+        Self {
+            state: AtomicU32::new(0), // 未加锁状态
+            value: UnsafeCell::new(value),
+        }
+    }
+
+    …
+}
+<span class="boring">}</span></code></pre>
+<p>既然这些都已经解决了, 就只剩下两块内容: 加锁(<code>Mutex::lock()</code>)和解锁(<code>Drop for MutexGuard&lt;T&gt;</code>).</p>
+<p>我们为自旋锁实现的<code>lock</code>函数使用原子交换操作来尝试获取锁, 如果它成功地把状态从“未加锁“改成了“已加锁“, 就返回. 如果失败, 它就立刻再试一次.</p>
+<p>要锁住我们的互斥锁, 我们做的事情几乎一样, 只是改用<code>wait()</code>在再次尝试之前等待:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn lock(&amp;self) -&gt; MutexGuard&lt;T&gt; {
+    // 把状态设为1: 已加锁.
+    while self.state.swap(1, Acquire) == 1 {
+        // 如果它已经加锁了..
+        // .. 那就等待, 除非状态不再是1.
+        wait(&amp;self.state, 1);
+    }
+    MutexGuard { mutex: self }
+}
+<span class="boring">}</span></code></pre>
+<blockquote>
+<p>注意: 关于内存排序(memory ordering), 同样的推理也适用于我们的自旋锁. 细节请回看第4章.</p>
+</blockquote>
+<p>注意<code>wait()</code>函数只会在我们调用它的那一刻状态仍然是1(已加锁)时才阻塞, 这样我们就不必担心在交换操作和等待操作之间错过一次唤醒调用.</p>
+<p>守卫类型的<code>Drop</code>实现负责解锁互斥锁. 解锁我们的自旋锁很简单: 只要把状态设回<code>false</code>(未加锁)即可. 但对我们的互斥锁来说, 这还不够. 如果有线程正在等待锁住这个互斥锁, 除非我们用一次唤醒操作通知它, 否则它不会知道互斥锁已经被解锁了. 如果我们不唤醒它, 它很可能会永远睡下去. (也许它运气不错, 恰好在合适的时候被虚假唤醒, 但我们还是别指望这个.)</p>
+<p>所以, 我们不仅要把状态设回0(未加锁), 还要紧接着调用<code>wake_one()</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for MutexGuard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        // 把状态设回0: 未加锁.
+        self.mutex.state.store(0, Release);
+        // 唤醒正在等待的线程之一(如果有的话).
+        wake_one(&amp;self.mutex.state);
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>唤醒一个线程就够了, 因为即使有多个线程在等待, 它们之中也只有一个能拿到锁. 下一个锁住它的线程在用完锁之后会唤醒另一个线程, 如此继续. 一次唤醒不止一个线程, 只会让那些线程白白失望: 除了其中一个之外, 其余线程都会发现自己的加锁机会被另一个幸运的线程抢走了, 然后重新回去睡觉, 这浪费了宝贵的处理器时间.</p>
+<p>注意, 并不保证我们唤醒的那个线程一定能拿到锁. 另一个线程仍然可能在它得到机会之前抢到锁.</p>
+<p>这里要做一个重要的观察: 如果没有等待和唤醒函数, 这个互斥锁实现在技术上仍然是正确的(也就是说, 内存安全的). 因为<code>wait()</code>操作可能会虚假唤醒, 我们无法对它的返回时机做任何假设. 我们仍然必须自己管理加锁原语的状态. 如果我们去掉等待和唤醒函数调用, 我们的互斥锁就会与自旋锁基本相同.</p>
+<p>一般来说, 从内存安全的角度看, 原子等待和唤醒函数从来都不是正确性的一个因素. 它们只是一个(非常重大的)优化, 用来避免忙循环. 这并不意味着一个低效到无法使用的锁在任何实际标准下都会被算作“正确“, 但在试图推理不安全的Rust代码时, 这一认识会很有帮助.</p>
+<blockquote>
+<p>锁API(Lock API)</p>
+<p>如果你打算把实现Rust锁当作一项新的业余爱好, 你可能会很快对那些为了提供安全接口而涉及的样板代码感到厌烦. 也就是说, <code>UnsafeCell</code>, <code>Sync</code>实现, 守卫类型, <code>Deref</code>实现, 等等.</p>
+<p>crates.io上的<code>lock_api</code> crate可以用来自动处理所有这些事情. 你只需要做一个表示锁状态的类型, 并通过(不安全的)<code>lock_api::RawMutex</code> trait提供(不安全的)加锁和解锁函数.</p>
+<p>作为回报, <code>lock_api::Mutex</code>类型会在你的锁实现的基础上, 为你提供一个完全安全且符合人体工程学的互斥锁类型, 包括一个互斥锁守卫.</p>
+</blockquote>
+<h3 id="避免系统调用avoiding-syscalls"><a class="header" href="#避免系统调用avoiding-syscalls">避免系统调用(Avoiding Syscalls)</a></h3>
+<p>等待和唤醒无疑是我们互斥锁中最慢的部分, 因为它们(可能)会导致一次系统调用, 也就是一次进入操作系统内核的调用. 像这样与内核对话是一个相当繁琐的过程, 往往会很慢, 尤其是与原子操作相比. 所以, 对于高性能的互斥锁实现, 我们应该尽可能避免等待和唤醒调用.</p>
+<p>幸运的是, 我们已经完成了一半. 因为我们的加锁函数中的<code>while</code>循环在调用<code>wait()</code>之前会检查状态, 所以在不需要等待的情况下, 也就是互斥锁之前没有被锁住时, 等待操作会被完全跳过. 不过, 我们在解锁时会无条件地调用<code>wake_one()</code>函数.</p>
+<p>如果我们知道没有其他线程在等待, 就可以跳过<code>wake_one()</code>. 要知道是否有线程在等待, 我们需要自己记录这一信息.</p>
+<p>我们可以把“已加锁“这一状态拆成两个独立的状态来做到这一点: “已加锁, 没有等待者“和“已加锁, 有等待者”. 我们将为此使用值1和2, 并更新结构体定义中<code>state</code>字段的文档注释:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Mutex&lt;T&gt; {
+    /// 0: 未加锁
+    /// 1: 已加锁, 没有其他线程在等待
+    /// 2: 已加锁, 有其他线程在等待
+    state: AtomicU32,
+    value: UnsafeCell&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>现在, 对于未加锁的互斥锁, 我们的<code>lock</code>函数仍然需要把状态设为1来锁住它. 不过, 如果它已经加锁了, 我们的<code>lock</code>函数现在需要在进入睡眠之前把状态设为2, 这样解锁函数才能知道有线程在等待.</p>
+<p>为此, 我们首先用一个比较并交换(compare-and-exchange)函数尝试把状态从0改成1. 如果成功, 我们就锁住了互斥锁, 并且由于它之前没有被锁住, 我们知道没有其他等待者. 如果失败, 那一定是因为互斥锁当前已被锁住(处于状态1或2). 在这种情况下, 我们会用一次原子交换操作把它设为2. 如果这次交换操作返回的旧值是1或2, 那就意味着互斥锁确实仍然被锁着, 只有在这种情况下我们才用<code>wait()</code>阻塞到它发生变化. 如果交换操作返回0, 那就意味着我们通过把它的状态从0改成2成功地锁住了互斥锁.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn lock(&amp;self) -&gt; MutexGuard&lt;T&gt; {
+    if self.state.compare_exchange(0, 1, Acquire, Relaxed).is_err() {
+        while self.state.swap(2, Acquire) != 0 {
+            wait(&amp;self.state, 2);
+        }
+    }
+    MutexGuard { mutex: self }
+}
+<span class="boring">}</span></code></pre>
+<p>现在, 我们的解锁函数可以利用这一新信息, 在没必要的时候跳过<code>wake_one()</code>调用. 我们不再只是存储一个0来解锁互斥锁, 而是改用交换操作, 这样就能查看它之前的值. 只有当那个值为2时, 我们才继续唤醒一个线程:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for MutexGuard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        if self.mutex.state.swap(0, Release) == 2 {
+            wake_one(&amp;self.mutex.state);
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>注意, 在把状态设回0之后, 它就不再表示是否有线程在等待了. 被唤醒的那个线程负责把状态设回2, 以确保其他等待的线程不会被遗忘. 这就是为什么比较并交换操作没有放在我们<code>lock</code>函数的<code>while</code>循环里. 这确实意味着, 一个线程在加锁时每<code>wait()</code>一次, 在解锁时也会相应地调用一次<code>wake_one()</code>, 即使那并不必要. 不过, 最重要的是, 在无竞争(uncontended)的情况下, 也就是线程们没有同时尝试获取锁的理想情况下, <code>wait()</code>和<code>wake_one()</code>调用都被完全避免了.</p>
+<p>图 9-1 展示了在两个线程并发尝试锁住我们的<code>Mutex</code>的情形中, 其操作与先行发生(happens-before)关系. 第一个线程通过把状态从0改成1锁住了互斥锁. 此时第二个线程将无法获取锁, 因此在把状态从1改成2之后进入睡眠. 当第一个线程解锁<code>Mutex</code>时, 它把状态交换回0. 由于之前的值是2, 表示有线程在等待, 它调用<code>wake_one()</code>来唤醒第二个线程. 注意, 我们并不依赖唤醒和等待操作之间的任何先行发生关系. 虽然唤醒操作很可能就是唤醒等待线程的那个操作, 但先行发生关系是通过获取交换操作观察到释放交换操作所存储的值而建立的.</p>
+<p>图 9-1. 两个线程并发尝试锁住我们的<code>Mutex</code>时, 它们之间的先行发生关系</p>
+<h3 id="进一步优化optimizing-further"><a class="header" href="#进一步优化optimizing-further">进一步优化(Optimizing Further)</a></h3>
+<p>到了这一步, 似乎没有太多可以进一步优化的地方了. 在无竞争的情况下, 我们执行零次系统调用, 剩下的就只有两个非常简单的原子操作.</p>
+<p>要避免等待和唤醒操作的唯一办法, 就是回到我们的自旋锁实现. 虽然自旋通常非常低效, 但它至少避免了系统调用的潜在开销. 自旋可能更高效的唯一情况, 是只需要等待非常短的时间.</p>
+<p>对于锁住互斥锁来说, 这种情况只出现在当前持有锁的线程正在另一个处理器核心上并行运行, 并且只会非常短暂地持有锁的时候. 不过, 这是一种非常常见的情况.</p>
+<p>我们可以尝试结合这两种做法各自的优点: 在求助于调用<code>wait()</code>之前先自旋很短的一段时间. 这样, 如果锁被很快释放, 我们根本不需要调用<code>wait()</code>, 同时又避免了占用不合理数量的处理器时间, 那些时间本可以被其他线程更好地利用.</p>
+<p>实现这一点只需要改动我们的<code>lock</code>函数.</p>
+<p>为了让事情在无竞争的情况下尽可能高效, 我们会把原来的比较并交换操作保留在<code>lock</code>函数的开头. 我们会把自旋等待留给一个单独的函数.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Mutex&lt;T&gt; {
+    …
+
+    pub fn lock(&amp;self) -&gt; MutexGuard&lt;T&gt; {
+        if self.state.compare_exchange(0, 1, Acquire, Relaxed).is_err() {
+            // 锁已经被锁住了. :(
+            lock_contended(&amp;self.state);
+        }
+        MutexGuard { mutex: self }
+    }
+}
+
+fn lock_contended(state: &amp;AtomicU32) {
+    …
+}
+<span class="boring">}</span></code></pre>
+<p>在<code>lock_contended</code>中, 我们可以简单地把同样的比较并交换操作重复几百次, 然后再进入等待循环. 不过, 比较并交换操作通常试图获得相关缓存行(cache line)的独占访问权(见第7章“MESI协议“一节), 在反复执行时, 这可能比简单的加载操作更昂贵.</p>
+<p>考虑到这一点, 我们得到下面这个<code>lock_contended</code>实现:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>fn lock_contended(state: &amp;AtomicU32) {
+    let mut spin_count = 0;
+
+    while state.load(Relaxed) == 1 &amp;&amp; spin_count &lt; 100 {
+        spin_count += 1;
+        std::hint::spin_loop();
+    }
+
+    if state.compare_exchange(0, 1, Acquire, Relaxed).is_ok() {
+        return;
+    }
+
+    while state.swap(2, Acquire) != 0 {
+        wait(state, 2);
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>首先, 我们最多自旋100次, 像我们在第4章中那样使用自旋循环提示. 我们只在互斥锁已加锁且没有等待者时自旋. 如果已经有另一个线程在等待, 那就意味着它因为等得太久而放弃了自旋, 这可以表明自旋对当前线程来说很可能也没什么用.</p>
+<blockquote>
+<p>注意: 一百个周期的自旋时长基本上是随意选定的. 一次迭代所需的时间和一次系统调用(也就是我们想要避免的东西)的时长都严重依赖于平台. 大量的基准测试可以帮助选出正确的数字, 但不幸的是并没有一个唯一正确的答案. Rust标准库中<code>std::sync::Mutex</code>的Linux实现, 至少是Rust 1.66.0中的那个, 使用的自旋计数是100.</p>
+</blockquote>
+<p>在锁状态发生变化之后, 我们会再尝试一次把它设为1来加锁, 然后才放弃并开始等待. 正如我们之前讨论过的, 在调用<code>wait()</code>之后, 我们就不能再通过把状态设为1来锁住互斥锁了, 因为那可能导致其他等待者被遗忘.</p>
+<blockquote>
+<p>Cold与Inline属性(Cold and Inline Attributes)</p>
+<p>你可以给<code>lock_contended</code>函数定义加上<code>#[cold]</code>属性, 帮助编译器理解这个函数在常见的(无竞争的)情况下不会被调用, 这有助于对<code>lock</code>方法进行优化.</p>
+<p>此外, 你还可以给<code>Mutex</code>和<code>MutexGuard</code>的方法加上<code>#[inline]</code>属性, 告诉编译器内联它们可能是个好主意: 把生成的指令直接放在调用该方法的位置. 这是否能提升性能总体上很难说, 但对于像这样非常小的函数, 通常是可以的.</p>
+</blockquote>
+<h3 id="基准测试benchmarking"><a class="header" href="#基准测试benchmarking">基准测试(Benchmarking)</a></h3>
+<p>测试一个互斥锁实现的性能很难. 写一个基准测试并得到一些数字很容易, 但得到任何有意义的数字非常难.</p>
+<p>把一个互斥锁实现优化到在某个特定基准测试中表现得非常好相对容易, 但没什么用. 毕竟, 我们的目标是要做出在真实世界的程序中表现良好的东西, 而不只是在测试程序中.</p>
+<p>我们将尝试写两个简单的基准测试, 表明我们的优化至少在某些用例中带来了一些正面效果, 但请记住, 任何结论都不一定在其他场景中成立.</p>
+<p>在我们的第一个测试中, 我们会创建一个<code>Mutex</code>, 并在同一个线程上对它加锁和解锁几百万次, 同时测量所需的总时间. 这是一个针对简单的无竞争场景的测试, 其中从来没有任何需要被唤醒的线程. 希望这能向我们展示2状态版本和3状态版本之间的显著差异.</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    let m = Mutex::new(0);
+    std::hint::black_box(&amp;m);
+    let start = Instant::now();
+    for _ in 0..5_000_000 {
+        *m.lock() += 1;
+    }
+    let duration = start.elapsed();
+    println!("locked {} times in {:?}", *m.lock(), duration);
+}</code></pre>
+<blockquote>
+<p>注意: 我们使用<code>std::hint::black_box</code>(就像我们在第7章“对性能的影响“一节中所做的那样)来强制编译器假定可能还有更多代码会访问这个互斥锁, 从而阻止它把循环或加锁操作优化掉.</p>
+</blockquote>
+<p>结果会因硬件和操作系统不同而差异很大. 在一台配有较新AMD处理器的特定Linux计算机上尝试, 我们未优化的2状态互斥锁总时间约为400毫秒, 而我们更优化的3状态互斥锁约为40毫秒. 十倍的提升! 在另一台配有较老Intel处理器的Linux计算机上, 差异甚至更大: 约为1800毫秒对60毫秒. 这证实了增加第三个状态确实可以是一个非常重要的优化.</p>
+<p>然而, 在一台运行macOS的计算机上运行这个测试, 会产生完全不同的结果: 两个版本都约为50毫秒, 这表明这一切都高度依赖于平台.</p>
+<p>事实证明, 我们在macOS上使用的libc++的<code>std::atomic&lt;T&gt;::wake()</code>实现已经做了自己的簿记(bookkeeping), 独立于内核, 以避免不必要的系统调用. Windows上的<code>WakeByAddressSingle()</code>也是如此.</p>
+<p>避免调用这些函数仍然可以带来略好的性能, 因为它们的实现一点也不简单, 尤其是因为它们无法在原子变量本身中存储任何信息. 不过, 如果我们只针对这些操作系统, 我们就该质疑给互斥锁增加第三个状态是否真的值得这番努力.</p>
+<p>要看看我们的自旋优化是否带来了任何正面差异, 我们需要一个不同的基准测试: 一个竞争激烈的测试, 让多个线程反复尝试锁住一个已经加锁的互斥锁.</p>
+<p>让我们试试这样一个场景: 四个线程并发地尝试对一个互斥锁加锁和解锁几百万次:</p>
+<pre class="playground"><code class="language-rust edition2021">fn main() {
+    let m = Mutex::new(0);
+    std::hint::black_box(&amp;m);
+    let start = Instant::now();
+    thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                for _ in 0..5_000_000 {
+                    *m.lock() += 1;
+                }
+            });
+        }
+    });
+    let duration = start.elapsed();
+    println!("locked {} times in {:?}", *m.lock(), duration);
+}</code></pre>
+<p>注意, 这是一个极端且不现实的场景. 互斥锁只会被持有极短的时间(只是为了把一个整数加一), 而且线程在解锁之后会立刻再次尝试锁住它. 不同的场景很可能会得到非常不同的结果.</p>
+<p>让我们像之前一样在同样的两台Linux计算机上运行这个基准测试. 在那台配有较老Intel处理器的计算机上, 我们不自旋的互斥锁版本结果约为900毫秒, 而使用自旋版本时约为750毫秒. 有所改善! 然而, 在那台配有较新AMD处理器的计算机上, 我们得到相反的结果: 不自旋约为650毫秒, 自旋约为800毫秒.</p>
+<p>总之, 关于自旋是否真的能提升性能, 不幸的是答案就是“视情况而定“, 即使只看一个场景也是如此.</p>
+<h2 id="条件变量condition-variable"><a class="header" href="#条件变量condition-variable">条件变量(Condition Variable)</a></h2>
+<p>让我们继续做点更有意思的事: 实现一个条件变量.</p>
+<p>正如我们在第1章“条件变量“一节中所看到的, 条件变量与互斥锁一起使用, 用来等待受互斥锁保护的数据满足某个条件. 它有一个<code>wait</code>方法, 会解锁一个互斥锁, 等待一个信号, 然后再次锁住同一个互斥锁. 信号由其他线程发出, 通常是在修改了受互斥锁保护的数据之后立刻发出, 发给一个等待的线程(通常称为“通知一个“(notify one)或“信号“(signal))或者所有等待的线程(通常称为“通知全部“(notify all)或“广播“(broadcast)).</p>
+<p>虽然条件变量会尽量让等待的线程一直睡到它被通知为止, 但等待的线程有可能在没有对应信号的情况下被虚假唤醒. 不过, 条件变量的等待操作在返回之前仍然会重新锁住互斥锁.</p>
+<p>注意这个接口与我们的类似futex的<code>wait()</code>, <code>wake_one()</code>和<code>wake_all()</code>函数几乎完全相同. 主要区别在于用来防止丢失信号的机制. 条件变量会在解锁互斥锁之前就开始“监听“信号, 以免错过紧接着到来的任何信号, 而我们的futex风格<code>wait()</code>函数依赖于对原子变量状态的检查, 以确保等待仍然是个好主意.</p>
+<p>这就引出了下面这个条件变量的最小实现思路: 如果我们确保每次通知都会改变一个原子变量(比如一个计数器), 那么我们的<code>Condvar::wait()</code>方法需要做的就只是在解锁互斥锁之前检查那个变量的值, 并在解锁之后把它传给futex风格的<code>wait()</code>函数. 这样, 如果自解锁互斥锁以来有任何通知信号到达, 它就不会进入睡眠.</p>
+<p>让我们试试看!</p>
+<p>我们从一个只包含单个<code>AtomicU32</code>的<code>Condvar</code>结构体开始, 把它初始化为0:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Condvar {
+    counter: AtomicU32,
+}
+
+impl Condvar {
+    pub const fn new() -&gt; Self {
+        Self { counter: AtomicU32::new(0) }
+    }
+
+    …
+}
+<span class="boring">}</span></code></pre>
+<p>通知方法很简单. 它们只需要改变计数器, 并使用对应的唤醒操作来通知正在等待的线程:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn notify_one(&amp;self) {
+    self.counter.fetch_add(1, Relaxed);
+    wake_one(&amp;self.counter);
+}
+
+pub fn notify_all(&amp;self) {
+    self.counter.fetch_add(1, Relaxed);
+    wake_all(&amp;self.counter);
+}
+<span class="boring">}</span></code></pre>
+<p>(我们稍后会讨论内存排序.)</p>
+<p><code>wait</code>方法会接收一个<code>MutexGuard</code>, 因为它代表着互斥锁已被锁住的证明. 它也会返回一个<code>MutexGuard</code>, 因为它在返回之前会确保互斥锁再次被锁住.</p>
+<p>正如我们上面勾勒的那样, 这个方法会先检查计数器的当前值, 然后再解锁互斥锁. 在解锁互斥锁之后, 只有当计数器没有发生变化时它才应该等待, 以确保我们没有错过任何信号. 代码如下所示:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn wait&lt;'a, T&gt;(&amp;self, guard: MutexGuard&lt;'a, T&gt;) -&gt; MutexGuard&lt;'a, T&gt; {
+    let counter_value = self.counter.load(Relaxed);
+
+    // 通过丢弃守卫来解锁互斥锁,
+    // 但记住这个互斥锁, 以便稍后能再次锁住它.
+    let mutex = guard.mutex;
+    drop(guard);
+
+    // 等待, 但只在计数器自解锁以来没有变化的情况下.
+    wait(&amp;self.counter, counter_value);
+
+    mutex.lock()
+}
+<span class="boring">}</span></code></pre>
+<blockquote>
+<p>注意: 这里使用了<code>MutexGuard</code>的私有<code>mutex</code>字段. Rust中的私有性是基于模块的, 所以如果你在<code>MutexGuard</code>之外的另一个模块中定义这些, 你就需要把<code>MutexGuard</code>的<code>mutex</code>字段标记为例如<code>pub(crate)</code>, 才能让crate中的其他模块使用它.</p>
+</blockquote>
+<p>在我们为完成条件变量而庆祝之前, 先花点时间想想内存排序.</p>
+<p>当互斥锁被锁住时, 没有其他线程能改变受互斥锁保护的数据. 因此, 我们不需要担心解锁互斥锁之前的通知, 因为只要我们持有互斥锁, 数据上就不可能发生任何事情来让我们改变想去睡觉等待的主意.</p>
+<p>我们唯一感兴趣的情况是: 在我们释放互斥锁之后, 另一个线程过来锁住了互斥锁, 修改了受保护的数据, 并向我们发出信号(希望是在解锁互斥锁之后).</p>
+<p>在这种情况下, <code>Condvar::wait()</code>中解锁互斥锁与通知线程中锁住互斥锁之间存在先行发生关系. 正是这个先行发生关系保证了我们的放宽加载(它发生在解锁之前)会观察到通知中放宽增量操作(它发生在加锁之后)之前的值.</p>
+<p>我们不知道<code>wait()</code>操作会看到增量之前还是之后的值, 因为在那个时刻没有任何东西保证任何顺序. 不过, 这并不重要, 因为<code>wait()</code>相对于对应的唤醒操作是原子地运作的. 它要么看到新值, 这种情况下它根本不会进入睡眠, 要么看到旧值, 这种情况下它会进入睡眠, 并将被通知中对应的<code>wake_one()</code>或<code>wake_all()</code>调用唤醒.</p>
+<p>图 9-2 展示了在一个线程使用<code>Condvar::wait()</code>等待某些受互斥锁保护的数据发生变化, 并被第二个修改了数据并调用<code>Condvar::wake_one()</code>的线程唤醒的情形中, 其操作与先行发生关系. 注意, 由于解锁和加锁操作, 第一次加载操作保证会观察到值在增量之前的状态.</p>
+<p>我们还应该考虑计数器溢出时会发生什么.</p>
+<p>计数器的实际值并不重要, 只要它在每次通知之后都不同就行. 不幸的是, 在四十多亿次通知之后, 计数器会溢出并从零重新开始, 回到以前用过的值.</p>
+<p>从技术上讲, 我们的<code>Condvar::wait()</code>实现有可能在本不该睡的时候睡过去: 如果它恰好错过了4,294,967,296次通知(或者这个数的任意倍数), 计数器就会溢出并绕回到它之前的值.</p>
+<p>图 9-2. 一个线程使用<code>Condvar::wait()</code>并被另一个使用<code>Condvar::notify_one()</code>的线程唤醒时, 其中的操作与先行发生关系</p>
+<p>认为这种情况发生的概率可以忽略不计是完全合理的. 与我们在互斥锁加锁方法中所做的不同, 我们在这里被唤醒后不会重新检查状态并重复调用<code>wait()</code>, 所以我们只需要担心在计数器的放宽加载与<code>wait()</code>调用之间发生一次溢出往返. 如果一个线程能被中断那么久, 以至于允许(恰好)那么多次通知发生, 那么很可能已经有什么地方出了严重的问题, 程序也已经变得无响应了. 到那时, 我们大可以合理地说, 线程多睡不醒这一点微不足道的额外风险已经不再重要.</p>
+<blockquote>
+<p>注意: 在支持带时间限制的futex风格等待的平台上, 可以通过给等待操作设置几秒的超时来缓解溢出的风险. 发送四十亿次通知会花费长得多的时间, 到那时几秒的额外风险影响很小. 这完全消除了程序因某个等待的线程错误地永远睡下去而卡死的风险.</p>
+</blockquote>
+<p>让我们看看它能不能工作!</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>#[test]
+fn test_condvar() {
+    let mutex = Mutex::new(0);
+    let condvar = Condvar::new();
+
+    let mut wakeups = 0;
+
+    thread::scope(|s| {
+        s.spawn(|| {
+            thread::sleep(Duration::from_secs(1));
+            *mutex.lock() = 123;
+            condvar.notify_one();
+        });
+
+        let mut m = mutex.lock();
+        while *m &lt; 100 {
+            m = condvar.wait(m);
+            wakeups += 1;
+        }
+
+        assert_eq!(*m, 123);
+    });
+
+    // 检查主线程确实等待了(而不是忙循环),
+    // 同时仍然允许少量虚假唤醒.
+    assert!(wakeups &lt; 10);
+}
+<span class="boring">}</span></code></pre>
+<p>我们统计条件变量从其<code>wait</code>方法返回的次数, 以确保它确实进入了睡眠. 如果那个数字非常大, 就说明我们反而不小心在自旋循环了. 测试这一点很重要, 因为一个从不睡眠的条件变量仍然会产生“正确“的行为, 但实际上会把等待循环变成自旋循环.</p>
+<p>如果我们运行这个测试, 就会看到它编译并顺利通过, 这证实我们的条件变量确实让主线程睡了过去. 当然, 这并不能证明它的实现是正确的. 如有必要, 可以用一个涉及许多线程的长时间压力测试来获得更多信心, 这个测试最好在具有弱排序处理器架构的计算机上运行.</p>
+<h3 id="避免系统调用avoiding-syscalls-1"><a class="header" href="#避免系统调用avoiding-syscalls-1">避免系统调用(Avoiding Syscalls)</a></h3>
+<p>正如我们在前面“避免系统调用“一节中所认识到的, 优化一个加锁原语主要就是避免不必要的等待和唤醒操作.</p>
+<p>就我们的条件变量而言, 试图避免<code>Condvar::wait()</code>实现中的<code>wait()</code>调用没有多大意义. 当一个线程决定在一个条件变量上等待时, 它已经检查过它等待的事情还没有发生, 而且它需要进入睡眠. 如果这次等待不是必要的, 它根本就不会调用<code>Condvar::wait()</code>.</p>
+<p>不过, 如果没有线程在等待, 我们可以避免<code>wake_one()</code>和<code>wake_all()</code>调用, 这和我们为<code>Mutex</code>所做的类似.</p>
+<p>一个简单的做法是记录正在等待的线程数量. 我们的<code>wait</code>方法需要在等待之前把它加一, 并在完成后把它减一. 然后我们的通知方法就可以在那个数字为零时跳过发送信号.</p>
+<p>所以, 我们给<code>Condvar</code>结构体加一个新字段来记录活跃等待者的数量:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct Condvar {
+    counter: AtomicU32,
+    num_waiters: AtomicUsize, // 新增!
+}
+
+impl Condvar {
+    pub const fn new() -&gt; Self {
+        Self {
+            counter: AtomicU32::new(0),
+            num_waiters: AtomicUsize::new(0), // 新增!
+        }
+    }
+
+    …
+}
+<span class="boring">}</span></code></pre>
+<p>通过给<code>num_waiters</code>使用<code>AtomicUsize</code>, 我们就不必担心它会溢出. <code>usize</code>大到足以数清内存中的每一个字节, 所以如果我们假设每个活跃线程至少占用一个字节的内存, 它就绝对足以数清任何数量的并发存在的线程.</p>
+<p>接下来, 我们更新通知函数, 在没有等待者时什么都不做:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn notify_one(&amp;self) {
+    if self.num_waiters.load(Relaxed) &gt; 0 { // 新增!
+        self.counter.fetch_add(1, Relaxed);
+        wake_one(&amp;self.counter);
+    }
+}
+
+pub fn notify_all(&amp;self) {
+    if self.num_waiters.load(Relaxed) &gt; 0 { // 新增!
+        self.counter.fetch_add(1, Relaxed);
+        wake_all(&amp;self.counter);
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>(我们稍后会讨论内存排序.)</p>
+<p>最后, 也是最重要的, 我们在<code>wait</code>方法的开头把它加一, 并在它被唤醒后立刻减一:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn wait&lt;'a, T&gt;(&amp;self, guard: MutexGuard&lt;'a, T&gt;) -&gt; MutexGuard&lt;'a, T&gt; {
+    self.num_waiters.fetch_add(1, Relaxed); // 新增!
+
+    let counter_value = self.counter.load(Relaxed);
+
+    let mutex = guard.mutex;
+    drop(guard);
+
+    wait(&amp;self.counter, counter_value);
+
+    self.num_waiters.fetch_sub(1, Relaxed); // 新增!
+
+    mutex.lock()
+}
+<span class="boring">}</span></code></pre>
+<p>我们应该再次仔细地问自己, 放宽内存排序对于所有这些原子操作来说是否足够.</p>
+<p>我们引入的一个新的潜在风险是: 某个通知方法观察到<code>num_waiters</code>为零, 于是跳过了它的唤醒操作, 而实际上有一个线程需要被唤醒. 当一个通知方法在增量操作之前或者减量操作之后观察到该值时, 就可能发生这种情况.</p>
+<p>正如计数器的放宽加载一样, 等待者在增加<code>num_waiters</code>时仍然持有互斥锁这一事实, 确保了在解锁互斥锁之后发生的任何对<code>num_waiters</code>的加载都不会看到它在增量之前的值.</p>
+<p>我们也不需要担心通知线程“过早地“观察到减量后的值, 因为一旦减量操作被执行(也许是在一次虚假唤醒之后), 等待的线程反正也不再需要被唤醒了.</p>
+<p>换句话说, 由互斥锁建立的先行发生关系仍然提供了我们需要的全部保证.</p>
+<h3 id="避免虚假唤醒avoiding-spurious-wake-ups"><a class="header" href="#避免虚假唤醒avoiding-spurious-wake-ups">避免虚假唤醒(Avoiding Spurious Wake-ups)</a></h3>
+<p>我们优化条件变量的另一种方式, 是避免虚假唤醒. 每次线程被唤醒时, 它都会尝试锁住互斥锁, 有可能与其他线程竞争, 这可能对性能产生很大影响.</p>
+<p>底层的<code>wait()</code>操作发生虚假唤醒是相当罕见的, 但我们的条件变量实现很容易让<code>notify_one()</code>导致不止一个线程停止等待. 如果一个线程正处于进入睡眠的过程中, 刚刚加载了计数器的值, 但还没有睡下去, 那么一次<code>notify_one()</code>调用会由于更新后的计数器而阻止那个线程进入睡眠, 但它也会因为随后执行的<code>wake_one()</code>操作而唤醒第二个线程. 这两个线程随后都会争着去锁住互斥锁, 浪费宝贵的处理器时间.</p>
+<p>这听起来像是很少发生的情况, 但实际上很容易发生, 原因在于互斥锁最终是如何同步这些线程的. 一个将要调用条件变量的<code>notify_one()</code>的线程, 很可能会在此前刚刚加锁和解锁过互斥锁, 以修改等待线程所等待的数据. 这意味着, 一旦<code>Condvar::wait()</code>方法解锁了互斥锁, 就可能立刻解除一个正在等待该互斥锁的通知线程的阻塞. 此时这两个线程就在赛跑: 等待的线程要进入睡眠, 而通知的线程要加锁和解锁互斥锁并通知条件变量. 如果通知的线程赢得了这场比赛, 等待的线程就会因为计数器已被增量而不会进入睡眠, 但通知的线程仍然会调用<code>wake_one()</code>. 这恰恰就是上面描述的有问题的情形, 它可能不必要地多唤醒一个正在等待的线程.</p>
+<p>一个相对直接的解决方案是记录允许唤醒的线程数量(也就是允许从<code>Condvar::wait()</code>返回的数量). <code>notify_one</code>方法会把它加一, 而<code>wait</code>方法会在它不为零时尝试把它减一. 如果计数器为零, 它就可以(重新)进入睡眠, 而不是尝试重新锁住互斥锁并返回. (通知所有线程可以通过另一个专门用于<code>notify_all</code>的计数器来完成, 那个计数器从不减量.)</p>
+<p>这种做法可行, 但带来一个新的, 更微妙的问题: 一次通知可能唤醒一个甚至还没有调用<code>Condvar::wait()</code>的线程, 包括它自己. 一次<code>Condvar::notify_one()</code>调用会增加应该被唤醒的线程数量, 并用<code>wake_one()</code>唤醒一个正在等待的线程. 然后, 如果另一个(甚至是同一个)线程在那之后, 在已经等待的那个线程有机会醒来之前调用了<code>Condvar::wait()</code>, 这个新开始等待的线程可能会看到一个待处理的通知, 并通过把计数器减到零把它认领掉, 立刻返回. 第一个正在等待的线程随后就会重新睡下去, 因为另一个线程已经把通知拿走了.</p>
+<p>取决于用例, 这可能完全没问题, 也可能是个大问题, 导致某些线程永远无法取得进展.</p>
+<blockquote>
+<p>注意: GNU libc的<code>pthread_cond_t</code>实现曾经受这个问题困扰. 在就POSIX规范是否允许这种做法进行了大量讨论之后, 这个问题最终随着2017年GNU libc 2.25的发布而解决, 那个版本包含了一个全新的条件变量实现.</p>
+</blockquote>
+<p>在许多使用条件变量的场景中, 等待者抢走一个更早的通知是完全没问题的. 然而, 当实现一个供通用使用的条件变量, 而不是针对某一特定类型的用例时, 这种行为可能无法接受.</p>
+<p>我们再一次不得不承认, 关于是否应该使用优化过的做法, 答案毫不意外地是“视情况而定“.</p>
+<blockquote>
+<p>注意: 有一些办法可以在避免虚假唤醒的同时避免这个问题, 但它们比其他做法要复杂得多. GNU libc新的条件变量所使用的方案是把等待者分成两组, 只允许第一组消费通知, 并在第一组没有等待者时交换两组. 这种做法的一个缺点不仅是算法的复杂性, 还有它显著增大了条件变量类型的大小, 因为它现在需要记录多得多的信息.</p>
+</blockquote>
+<blockquote>
+<p>惊群效应(Thundering Herd Problem)</p>
+<p>使用条件变量时可能遇到的另一个性能问题, 发生在使用<code>notify_all()</code>唤醒许多等待同一件事的线程时.</p>
+<p>问题在于, 醒来之后, 所有这些线程都会立刻尝试锁住同一个互斥锁. 很可能只有一个线程会成功, 其他所有线程都不得不重新睡下去. 这种许多线程一拥而上争抢同一个资源, 浪费资源的问题被称为惊群效应.</p>
+<p>说<code>Condvar::notify_all()</code>从根本上就是一种不值得为之优化的反模式(anti-pattern), 也并非没有道理. 条件变量的目的是解锁一个互斥锁, 并在被通知时重新锁住它, 所以一次通知不止一个线程也许永远不会带来什么好结果.</p>
+<p>即便如此, 如果我们想针对这种情况做优化, 我们可以在支持类似futex的重排队(requeue)操作的操作系统上这么做, 比如Linux上的<code>FUTEX_REQUEUE</code>. (见第8章“Futex操作“一节.)</p>
+<p>与其唤醒许多线程(其中除了一个之外, 其余的在意识到锁已经被拿走之后都会立刻重新睡下去), 我们可以把除一个之外的所有线程重排队, 使它们的futex等待操作不再等待条件变量的计数器, 而是开始等待互斥锁的状态.</p>
+<p>重排队一个正在等待的线程并不会唤醒它. 事实上, 那个线程甚至不会知道自己已经被重排队了. 不幸的是, 这可能导致一些非常微妙的陷阱. 例如, 还记得3状态的互斥锁在被唤醒之后必须始终被锁到正确的状态(“已加锁, 有等待者”), 以确保其他等待者不被遗忘吗? 这意味着我们不应该再在<code>Condvar::wait()</code>实现中使用常规的互斥锁加锁方法, 因为它可能把互斥锁设成错误的状态.</p>
+<p>一个会重排队的条件变量实现需要存储一个指向等待线程所使用的互斥锁的指针. 否则, 通知方法就不知道应该把等待的线程重排队到哪个原子变量(互斥锁的状态)上. 这就是为什么条件变量通常不允许两个线程等待不同的互斥锁. 尽管许多条件变量实现并没有利用重排队, 但保持将来某个版本可以这样做的可能性是有用的.</p>
+</blockquote>
+<h2 id="读写锁reader-writer-lock"><a class="header" href="#读写锁reader-writer-lock">读写锁(Reader-Writer Lock)</a></h2>
+<p>是时候实现一个读写锁了!</p>
+<p>回忆一下, 与互斥锁不同, 读写锁支持两种加锁方式: 读加锁和写加锁, 有时也被称为共享加锁和独占加锁. 写加锁的行为与锁住互斥锁完全相同, 一次只允许一个锁, 而读加锁允许多个读者同时持有一个锁. 换句话说, 它与Rust中独占引用(<code>&amp;mut T</code>)和共享引用(<code>&amp;T</code>)的工作方式高度一致: 同一时刻只允许一个独占引用, 或者任意数量的共享引用处于活跃状态.</p>
+<p>对我们的互斥锁, 我们只需要记录它是否被锁住. 然而, 对我们的读写锁, 我们还需要知道当前持有多少个(读)锁, 以确保写加锁只在所有读者都释放了它们的锁之后才发生.</p>
+<p>我们从一个使用单个<code>AtomicU32</code>作为其状态的<code>RwLock</code>结构体开始. 我们会用它来表示当前已获取的读锁数量, 这样值为0就表示它未加锁. 为了表示写加锁状态, 我们使用一个特殊值<code>u32::MAX</code>.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct RwLock&lt;T&gt; {
+    /// 读者数量, 如果已写加锁则为u32::MAX.
+    state: AtomicU32,
+    value: UnsafeCell&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>对我们的<code>Mutex&lt;T&gt;</code>, 我们不得不把它的<code>Sync</code>实现限制为实现了<code>Send</code>的类型<code>T</code>, 以确保它不能用来把例如<code>Rc</code>发送到另一个线程. 对我们新的<code>RwLock&lt;T&gt;</code>, 我们还额外要求<code>T</code>也实现<code>Sync</code>, 因为多个读者将能够同时访问数据:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>unsafe impl&lt;T&gt; Sync for RwLock&lt;T&gt; where T: Send + Sync {}
+<span class="boring">}</span></code></pre>
+<p>由于我们的<code>RwLock</code>可以用两种不同的方式加锁, 我们将有两个独立的加锁函数, 每个都有自己的守卫类型:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; RwLock&lt;T&gt; {
+    pub const fn new(value: T) -&gt; Self {
+        Self {
+            state: AtomicU32::new(0), // 未加锁.
+            value: UnsafeCell::new(value),
+        }
+    }
+
+    pub fn read(&amp;self) -&gt; ReadGuard&lt;T&gt; {
+        …
+    }
+
+    pub fn write(&amp;self) -&gt; WriteGuard&lt;T&gt; {
+        …
+    }
+}
+
+pub struct ReadGuard&lt;'a, T&gt; {
+    rwlock: &amp;'a RwLock&lt;T&gt;,
+}
+
+pub struct WriteGuard&lt;'a, T&gt; {
+    rwlock: &amp;'a RwLock&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>写守卫的行为应该像一个独占引用(<code>&amp;mut T</code>), 为此我们为它同时实现<code>Deref</code>和<code>DerefMut</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Deref for WriteGuard&lt;'_, T&gt; {
+    type Target = T;
+    fn deref(&amp;self) -&gt; &amp;T {
+        unsafe { &amp;*self.rwlock.value.get() }
+    }
+}
+
+impl&lt;T&gt; DerefMut for WriteGuard&lt;'_, T&gt; {
+    fn deref_mut(&amp;mut self) -&gt; &amp;mut T {
+        unsafe { &amp;mut *self.rwlock.value.get() }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>然而, 读守卫只应实现<code>Deref</code>, 不应实现<code>DerefMut</code>, 因为它对数据没有独占访问权, 这使得它的行为像一个共享引用(<code>&amp;T</code>):</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Deref for ReadGuard&lt;'_, T&gt; {
+    type Target = T;
+    fn deref(&amp;self) -&gt; &amp;T {
+        unsafe { &amp;*self.rwlock.value.get() }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>既然我们已经把这些样板代码都解决了, 那就进入有趣的部分: 加锁和解锁.</p>
+<p>要对我们的<code>RwLock</code>进行读加锁, 我们必须把状态加一, 但只有在它还没有被写加锁的情况下才这么做. 我们会用一个比较并交换循环(见第2章“比较并交换操作“一节)来完成这件事. 如果状态是<code>u32::MAX</code>, 意味着<code>RwLock</code>已被写加锁, 我们就用一次<code>wait()</code>操作进入睡眠, 稍后再试.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn read(&amp;self) -&gt; ReadGuard&lt;T&gt; {
+    let mut s = self.state.load(Relaxed);
+    loop {
+        if s &lt; u32::MAX {
+            assert!(s != u32::MAX - 1, "too many readers");
+            match self.state.compare_exchange_weak(
+                s, s + 1, Acquire, Relaxed
+            ) {
+                Ok(_) =&gt; return ReadGuard { rwlock: self },
+                Err(e) =&gt; s = e,
+            }
+        }
+        if s == u32::MAX {
+            wait(&amp;self.state, u32::MAX);
+            s = self.state.load(Relaxed);
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>写加锁更简单; 我们只需要把状态从零改成<code>u32::MAX</code>, 或者在它已经加锁时<code>wait()</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn write(&amp;self) -&gt; WriteGuard&lt;T&gt; {
+    while let Err(s) = self.state.compare_exchange(
+        0, u32::MAX, Acquire, Relaxed
+    ) {
+        // 已经加锁时进行等待.
+        wait(&amp;self.state, s);
+    }
+    WriteGuard { rwlock: self }
+}
+<span class="boring">}</span></code></pre>
+<p>注意, 已加锁的<code>RwLock</code>的确切状态值会变化, 而<code>wait()</code>操作却期望我们给它一个确切的值来与状态比较. 这就是为什么我们把比较并交换操作的返回值用于<code>wait()</code>操作.</p>
+<p>解锁一个读者涉及把状态减一. 最终解锁<code>RwLock</code>的那个读者, 也就是把状态从1改成0的那个, 负责唤醒一个正在等待的写者(如果有的话).</p>
+<p>只唤醒一个线程就够了, 因为我们知道此时不可能有任何等待的读者. 读者根本没有理由在一个已读加锁的<code>RwLock</code>上等待.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for ReadGuard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        if self.rwlock.state.fetch_sub(1, Release) == 1 {
+            // 唤醒一个正在等待的写者(如果有的话).
+            wake_one(&amp;self.rwlock.state);
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>写者必须把状态重置为0来解锁, 之后它应该唤醒一个正在等待的写者或者所有正在等待的读者.</p>
+<p>我们不知道正在等待的是读者还是写者, 也没有办法只唤醒写者或只唤醒读者. 所以, 我们干脆唤醒所有线程:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for WriteGuard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        self.rwlock.state.store(0, Release);
+        // 唤醒所有正在等待的读者和写者.
+        wake_all(&amp;self.rwlock.state);
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>就这样! 我们构建了一个非常简单但完全可用的读写锁. 是时候修几个问题了.</p>
+<h3 id="避免写者忙循环avoiding-busy-looping-writers"><a class="header" href="#避免写者忙循环avoiding-busy-looping-writers">避免写者忙循环(Avoiding Busy-Looping Writers)</a></h3>
+<p>我们实现中的一个问题是, 写加锁可能会导致意外的忙循环.</p>
+<p>如果我们有一个<code>RwLock</code>, 有许多读者反复地加锁和解锁它, 锁的状态可能会不断变化, 快速地上下起伏. 对我们的<code>write</code>方法来说, 这导致锁状态在比较并交换操作和随后的<code>wait()</code>操作之间发生变化的可能性很高, 尤其是当<code>wait()</code>操作直接实现为一次(相对较慢的)系统调用时. 这意味着<code>wait()</code>操作会经常立刻返回, 即使锁从来没有被解锁过; 它只是读者的数量与预期不同而已.</p>
+<p>一个解决方案可以是给写者使用另一个不同的<code>AtomicU32</code>来等待, 并且只在我们确实想唤醒一个写者时才改变那个原子变量的值.</p>
+<p>让我们试试看, 给我们的<code>RwLock</code>添加一个新的<code>writer_wake_counter</code>字段:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct RwLock&lt;T&gt; {
+    /// 读者数量, 如果已写加锁则为u32::MAX.
+    state: AtomicU32,
+    /// 递增以唤醒写者.
+    writer_wake_counter: AtomicU32, // 新增!
+    value: UnsafeCell&lt;T&gt;,
+}
+
+impl&lt;T&gt; RwLock&lt;T&gt; {
+    pub const fn new(value: T) -&gt; Self {
+        Self {
+            state: AtomicU32::new(0),
+            writer_wake_counter: AtomicU32::new(0), // 新增!
+            value: UnsafeCell::new(value),
+        }
+    }
+
+    …
+}
+<span class="boring">}</span></code></pre>
+<p><code>read</code>方法保持不变, 但<code>write</code>方法现在需要改为等待新的原子变量. 为了确保我们不会在发现<code>RwLock</code>已被读加锁和真正进入睡眠之间错过任何通知, 我们会使用一个与我们实现条件变量时所用模式类似的模式: 在检查我们是否仍然想睡之前, 先检查<code>writer_wake_counter</code>:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn write(&amp;self) -&gt; WriteGuard&lt;T&gt; {
+    while self.state.compare_exchange(
+        0, u32::MAX, Acquire, Relaxed
+    ).is_err() {
+        let w = self.writer_wake_counter.load(Acquire);
+        if self.state.load(Relaxed) != 0 {
+            // 如果RwLock仍然被锁着就等待, 但只在
+            // 自我们检查以来没有出现过唤醒信号的情况下.
+            wait(&amp;self.writer_wake_counter, w);
+        }
+    }
+    WriteGuard { rwlock: self }
+}
+<span class="boring">}</span></code></pre>
+<p><code>writer_wake_counter</code>的获取加载操作将与一个释放增量操作构成先行发生关系, 后者在解锁状态之后, 唤醒一个正在等待的写者之前立刻执行:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for ReadGuard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        if self.rwlock.state.fetch_sub(1, Release) == 1 {
+            self.rwlock.writer_wake_counter.fetch_add(1, Release); // 新增!
+            wake_one(&amp;self.rwlock.writer_wake_counter); // 已改动!
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>这个先行发生关系确保<code>write</code>方法不可能在观察到递增后的<code>writer_wake_counter</code>值之后, 又观察到尚未减量的状态值. 否则, 写加锁的线程可能会在错过唤醒调用的同时断定<code>RwLock</code>仍然被锁着.</p>
+<p>和之前一样, 写解锁应该唤醒一个正在等待的写者或者所有正在等待的读者. 由于我们仍然不知道正在等待的是写者还是读者, 我们必须同时唤醒一个正在等待的写者(通过<code>wake_one</code>)和所有正在等待的读者(使用<code>wake_all</code>):</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for WriteGuard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        self.rwlock.state.store(0, Release);
+        self.rwlock.writer_wake_counter.fetch_add(1, Release); // 新增!
+        wake_one(&amp;self.rwlock.writer_wake_counter); // 新增!
+        wake_all(&amp;self.rwlock.state);
+    }
+}
+<span class="boring">}</span></code></pre>
+<blockquote>
+<p>注意: 在某些操作系统上, 唤醒操作背后的那个操作会返回它唤醒的线程数量. 它报告的数目可能比实际被唤醒的线程数少(因为存在被虚假唤醒的线程), 但它的返回值作为一项优化仍然有用. 例如, 在上面的<code>drop</code>实现中, 如果<code>wake_one()</code>操作能表明它确实唤醒了一个线程, 我们就可以跳过<code>wake_all()</code>调用.</p>
+</blockquote>
+<h3 id="避免写者饥饿avoiding-writer-starvation"><a class="header" href="#避免写者饥饿avoiding-writer-starvation">避免写者饥饿(Avoiding Writer Starvation)</a></h3>
+<p><code>RwLock</code>的一个常见用例是有许多频繁的读者, 但只有很少(通常只有一个)不频繁的写者的情形. 例如, 一个线程可能负责读取某些传感器输入, 或者定期下载许多其他线程都需要使用的新数据.</p>
+<p>在这种情况下, 我们很快就会遇到一个称为写者饥饿(writer starvation)的问题: 写者永远没有机会锁住<code>RwLock</code>, 因为总有读者在周围, 让它一直处于读加锁状态.</p>
+<p>这个问题的一个解决方案是, 在有写者等待时阻止任何新的读者获取锁, 即使<code>RwLock</code>仍然处于读加锁状态. 这样, 所有新的读者都将不得不等到写者轮到它为止, 从而确保读者能获得写者想要分享的最新数据.</p>
+<p>让我们来实现它.</p>
+<p>为此, 我们需要记录是否有任何等待的写者. 为了在状态变量中为这一信息腾出空间, 我们可以把读者数量乘以2, 并在有写者等待的情况下加1. 这意味着状态6或7都表示有三个活跃读锁的情形: 6表示没有等待的写者, 7表示有等待的写者.</p>
+<p>如果我们把<code>u32::MAX</code>(一个奇数)保留为写加锁状态, 那么读者在状态为奇数时就必须等待, 而在状态为偶数时可以自由地通过给它加二来获取读锁.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub struct RwLock&lt;T&gt; {
+    /// 读锁数量乘以二, 如果有写者在等待则再加一.
+    /// 如果已写加锁则为u32::MAX.
+    ///
+    /// 这意味着读者可以在状态为偶数时获取锁,
+    /// 但在状态为奇数时需要阻塞.
+    state: AtomicU32,
+    /// 递增以唤醒写者.
+    writer_wake_counter: AtomicU32,
+    value: UnsafeCell&lt;T&gt;,
+}
+<span class="boring">}</span></code></pre>
+<p>我们将不得不改动<code>read</code>方法中的两个<code>if</code>语句, 不再把状态与<code>u32::MAX</code>比较, 而是检查状态是偶数还是奇数. 我们还需要修改<code>assert</code>语句中的上界, 并确保我们是通过加二而不是加一来加锁.</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn read(&amp;self) -&gt; ReadGuard&lt;T&gt; {
+    let mut s = self.state.load(Relaxed);
+    loop {
+        if s % 2 == 0 { // 偶数.
+            assert!(s != u32::MAX - 2, "too many readers");
+            match self.state.compare_exchange_weak(
+                s, s + 2, Acquire, Relaxed
+            ) {
+                Ok(_) =&gt; return ReadGuard { rwlock: self },
+                Err(e) =&gt; s = e,
+            }
+        }
+        if s % 2 == 1 { // 奇数.
+            wait(&amp;self.state, s);
+            s = self.state.load(Relaxed);
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>我们的<code>write</code>方法则必须经历更大的改动. 我们会像上面的<code>read</code>方法那样使用一个比较并交换循环. 如果状态是0或1, 意味着<code>RwLock</code>未加锁, 我们就尝试把状态改成<code>u32::MAX</code>来写加锁. 否则, 我们就得等待. 不过, 在这么做之前, 我们需要确保状态是奇数, 以阻止新的读者获取锁. 在确保状态为奇数之后, 我们等待<code>writer_wake_counter</code>变量, 同时确保锁在此期间没有被解锁.</p>
+<p>用代码表示, 就是这样:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub fn write(&amp;self) -&gt; WriteGuard&lt;T&gt; {
+    let mut s = self.state.load(Relaxed);
+    loop {
+        // 如果未加锁, 就尝试加锁.
+        if s &lt;= 1 {
+            match self.state.compare_exchange(
+                s, u32::MAX, Acquire, Relaxed
+            ) {
+                Ok(_) =&gt; return WriteGuard { rwlock: self },
+                Err(e) =&gt; { s = e; continue; }
+            }
+        }
+
+        // 通过确保状态为奇数来阻止新的读者.
+        if s % 2 == 0 {
+            match self.state.compare_exchange(
+                s, s + 1, Relaxed, Relaxed
+            ) {
+                Ok(_) =&gt; {}
+                Err(e) =&gt; { s = e; continue; }
+            }
+        }
+
+        // 如果它仍然被锁着, 就等待.
+        let w = self.writer_wake_counter.load(Acquire);
+        s = self.state.load(Relaxed);
+        if s &gt;= 2 {
+            wait(&amp;self.writer_wake_counter, w);
+            s = self.state.load(Relaxed);
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>由于我们现在会记录是否有等待的写者, 读解锁就可以在不必要时跳过<code>wake_one()</code>调用:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for ReadGuard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        // 把状态减二, 以移除一个读锁.
+        if self.rwlock.state.fetch_sub(2, Release) == 3 {
+            // 如果我们是从3减到1, 那就意味着
+            // RwLock现在未加锁 _并且_ 有一个
+            // 等待的写者, 我们要唤醒它.
+            self.rwlock.writer_wake_counter.fetch_add(1, Release);
+            wake_one(&amp;self.rwlock.writer_wake_counter);
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>在写加锁期间(状态为<code>u32::MAX</code>), 我们不记录任何关于是否有线程在等待的信息. 所以, 我们没有新的信息可用于写解锁, 它将保持不变:</p>
+<pre class="playground"><code class="language-rust edition2021"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl&lt;T&gt; Drop for WriteGuard&lt;'_, T&gt; {
+    fn drop(&amp;mut self) {
+        self.rwlock.state.store(0, Release);
+        self.rwlock.writer_wake_counter.fetch_add(1, Release);
+        wake_one(&amp;self.rwlock.writer_wake_counter);
+        wake_all(&amp;self.rwlock.state);
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>对于一个针对“频繁读, 不频繁写“用例优化的读写锁来说, 这是完全可以接受的, 因为写加锁(因而写解锁)很少发生.</p>
+<p>然而, 对于一个更通用的读写锁, 进一步优化绝对是值得的, 以便让写加锁和写解锁的性能接近一个高效的3状态互斥锁. 这就留给读者作为有趣的练习了.</p>
+<h2 id="小结summary"><a class="header" href="#小结summary">小结(Summary)</a></h2>
+<ul>
+<li><code>atomic-wait</code> crate提供了基础的类似futex的功能, 它在(较新版本的)所有主流操作系统上都能工作.</li>
+<li>一个最小的互斥锁实现只需要两个状态, 就像我们在第4章中的<code>SpinLock</code>那样.</li>
+<li>一个更高效的互斥锁会记录是否有任何等待的线程, 这样它就能避免一次不必要的唤醒操作.</li>
+<li>在进入睡眠之前自旋在某些情况下可能是有益的, 但它严重依赖于具体情形, 操作系统和硬件.</li>
+<li>一个最小的条件变量只需要一个通知计数器, <code>Condvar::wait</code>必须在解锁互斥锁前后都检查它.</li>
+<li>条件变量可以记录等待线程的数量, 以避免不必要的唤醒操作.</li>
+<li>避免<code>Condvar::wait</code>的虚假唤醒可能很棘手, 需要额外的簿记.</li>
+<li>一个最小的读写锁只需要一个原子计数器作为其状态.</li>
+<li>可以用一个额外的原子变量来独立于读者唤醒写者.</li>
+<li>要避免写者饥饿, 需要额外的状态来让等待的写者优先于新的读者.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="chapter-08.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="chapter-10.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="chapter-08.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="chapter-10.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+        <script>
+            window.playground_line_numbers = true;
+        </script>
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+        <script src="ace-2a3cd908.js"></script>
+        <script src="mode-rust-2c9d5c9a.js"></script>
+        <script src="editor-16ca416c.js"></script>
+        <script src="theme-dawn-4493f9c8.js"></script>
+        <script src="theme-tomorrow_night-9dbe62a9.js"></script>
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>
