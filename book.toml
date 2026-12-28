@@ -6,6 +6,7 @@ title = 'Rust Atomics and Locks 中文翻译'
 [output.html]
 mathjax-support = true
 git-repository-url = 'https://github.com/thinkgos/rust-atomics-and-locks'
+additional-css = ["theme/custom.css"]
 
 [output.html.playground]
 editable = true
